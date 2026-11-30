@@ -48,7 +48,7 @@ const DEFAULT_PORTFOLIO_CONFIG = {
       title: "Attack on Titan",
       author: "Hajime Isayama · Manga",
       coverImage: "",
-      spineColor: "#FF91C8",
+      spineColor: "#B5185F",
       rating: "Rating placeholder (e.g. 5 / 5)",
       readingStatus: "Finished",
       description: "Description placeholder: add your summary of the Attack on Titan manga here.",
@@ -59,7 +59,7 @@ const DEFAULT_PORTFOLIO_CONFIG = {
       title: "The Hunger Games",
       author: "Suzanne Collins · Series",
       coverImage: "",
-      spineColor: "#FFF0A5",
+      spineColor: "#FEFEE0",
       rating: "Rating placeholder (e.g. 5 / 5)",
       readingStatus: "Finished",
       description: "Description placeholder: add your notes on The Hunger Games series here.",
@@ -70,7 +70,7 @@ const DEFAULT_PORTFOLIO_CONFIG = {
       title: "War and Peace",
       author: "Leo Tolstoy",
       coverImage: "",
-      spineColor: "#AEEDE3",
+      spineColor: "#35C1C2",
       rating: "Rating placeholder (e.g. 4.5 / 5)",
       readingStatus: "Reading",
       description: "Description placeholder: add your summary or reading progress for War and Peace here.",
@@ -81,7 +81,7 @@ const DEFAULT_PORTFOLIO_CONFIG = {
       title: "Crime and Punishment",
       author: "Fyodor Dostoevsky",
       coverImage: "",
-      spineColor: "#D6C3FA",
+      spineColor: "#D0E86E",
       rating: "Rating placeholder (e.g. 5 / 5)",
       readingStatus: "Finished",
       description: "Description placeholder: add your summary of Crime and Punishment here.",
@@ -185,7 +185,10 @@ const DEFAULT_PORTFOLIO_CONFIG = {
     secretMessages: [],
     achievements: [],
     hiddenPages: []
-  }
+  },
+
+  // 9. LEVI ACKERMAN WALL POSTER (Clean placeholder until owner uploads an image)
+  posterImage: ""
 };
 /* __CONFIG_END__ */
 
@@ -232,6 +235,12 @@ function loadMergedConfig() {
         hiddenPages: Array.isArray(saved.secrets.hiddenPages) ? saved.secrets.hiddenPages : []
       };
     }
+    if (typeof saved.posterImage === "string") {
+      const trimmedPoster = saved.posterImage.trim();
+      if (!trimmedPoster.includes("levi_ackerman_poster_1796050962942")) {
+        base.posterImage = trimmedPoster;
+      }
+    }
   } catch {
     // Fallback cleanly to published config
   }
@@ -264,18 +273,23 @@ const OBJECT_META = {
   window: { label: "Window · Thoughts", title: "WINDOW — THOUGHTS", theme: "win-yellow" },
   drawer: { label: "Hidden Drawer · Secrets", title: "HIDDEN DRAWER — SECRETS", theme: "win-lavender" },
   mailbox: { label: "Mailbox · Contact", title: "MAILBOX — CONTACT", theme: "win-pink" },
+  poster: { label: "Wall Poster Frame · Levi Ackerman", title: "WALL POSTER — LEVI ACKERMAN", theme: "win-mint", isPoster: true },
   cms: { label: "Edit My Room · Owner Panel", title: "EDIT MY ROOM — OWNER PANEL", theme: "win-pink", isCms: true },
   lamp: { label: "Lamp · Change Lighting" },
   clock: { label: "Wall Clock · Toggle 12h/24h" },
   plant1: { label: "Potted Flower · Say Hi" },
   plant2: { label: "Hanging Ivy · Say Hi" },
-  plushie1: { label: "Bunny Plushie · Boop!" },
-  plushie2: { label: "Mint Plushie · Boop!" }
+  plushie1: { label: "Michaela · Talking Plushie (tap!)" },
+  plushie2: { label: "Marjorie · Biting Plushie (careful!)" },
+  jamir: { label: "Jamir · Resident Cat (tap or pet!)" }
 };
 
 const LABEL_POSITIONS = [
   { id: "bed", text: "Bed", x: 16, y: 50 },
   { id: "bookshelf", text: "Bookshelf", x: 12, y: 14 },
+  { id: "poster", text: "Poster", x: 24, y: 24 },
+  { id: "plushie1", text: "Michaela", x: 16, y: 42 },
+  { id: "plushie2", text: "Marjorie", x: 20, y: 78 },
   { id: "lamp", text: "Lamp", x: 33, y: 53 },
   { id: "window", text: "Window", x: 50, y: 10 },
   { id: "jukebox", text: "Jukebox", x: 10, y: 74 },
@@ -299,10 +313,11 @@ const ROOM_TRIGGER_OPTIONS = [
   { value: "drawer", label: "Always visible in Hidden Drawer" },
   { value: "lamp", label: "Bedside Lamp" },
   { value: "clock", label: "Wall Clock" },
+  { value: "poster", label: "Levi Ackerman Wall Poster" },
   { value: "plant1", label: "Bookshelf Flower Plant" },
   { value: "plant2", label: "Hanging Ivy Plant" },
-  { value: "plushie1", label: "Bunny Plushie on Bed" },
-  { value: "plushie2", label: "Mint Plushie on Floor" },
+  { value: "plushie1", label: "Michaela Plushie on Bed" },
+  { value: "plushie2", label: "Marjorie Plushie by Rug" },
   { value: "bed", label: "Bed" },
   { value: "bookshelf", label: "Bookshelf" },
   { value: "computer", label: "Computer" },
@@ -381,7 +396,32 @@ const appState = {
   cmsEditingComfortId: null,
   cmsEditingThoughtId: null,
   cmsConfirmKey: null,
-  cmsDraftMedia: {}
+  cmsDraftMedia: {},
+  posterDraftImage: null,
+  // Michaela & Marjorie plushie states
+  michaela: {
+    lastSpokeAt: 0,
+    lastIndex: -1
+  },
+  marjorie: {
+    lastReactAt: 0,
+    lastBubbleAt: 0,
+    lastIndex: -1,
+    biting: false
+  },
+  // Jamir the cat state
+  jamir: {
+    x: 148,
+    y: 164,
+    pose: "sit",
+    facing: "right",
+    walking: false,
+    spotId: "centerRug",
+    petCount: 0,
+    lastRubAt: 0,
+    lastSpokeAt: 0,
+    lastReactIndex: -1
+  }
 };
 
 let audioCtx = null;
@@ -394,6 +434,10 @@ document.addEventListener("DOMContentLoaded", () => {
   setupTopHud();
   setupRoomObjects();
   setupLabelTags();
+  syncPosterRoomImage();
+  setupMichaelaPlushie();
+  setupMarjoriePlushie();
+  setupJamirCat();
   setupAudioEvents();
   setupLightbox();
   startClock();
@@ -403,21 +447,34 @@ function setupTitleScreen() {
   const enterBtn = document.getElementById("enter-room-btn");
   const titleScreen = document.getElementById("title-screen");
   const roomApp = document.getElementById("room-app");
+  const entranceCard = titleScreen?.querySelector(".mc-entrance-card");
+  if (!enterBtn || !titleScreen || !roomApp) return;
+
+  let openingDoor = false;
 
   enterBtn.addEventListener("click", () => {
-    playSfx("open");
-    titleScreen.classList.add("is-exiting");
-    roomApp.classList.remove("is-hidden");
-    roomApp.setAttribute("aria-hidden", "false");
+    if (openingDoor) return;
+    openingDoor = true;
 
-    requestAnimationFrame(() => {
-      roomApp.classList.add("is-entered");
-    });
+    playSfx("doorOpen");
+    enterBtn.classList.add("is-opening");
+    if (entranceCard) entranceCard.classList.add("is-opening");
 
+    // Let the Minecraft dark wooden door swing open visibly before entering the bedroom
     setTimeout(() => {
-      titleScreen.classList.add("is-hidden");
-      appState.entered = true;
-    }, 420);
+      titleScreen.classList.add("is-exiting");
+      roomApp.classList.remove("is-hidden");
+      roomApp.setAttribute("aria-hidden", "false");
+
+      requestAnimationFrame(() => {
+        roomApp.classList.add("is-entered");
+      });
+
+      setTimeout(() => {
+        titleScreen.classList.add("is-hidden");
+        appState.entered = true;
+      }, 420);
+    }, 520);
   });
 }
 
@@ -479,24 +536,24 @@ function setupRoomObjects() {
       hoverReadout.textContent = "Tap or click an object to explore El's room";
     });
 
-    const activate = () => {
+    const activate = (ev) => {
       if (eggId) {
         handleEasterEgg(eggId, el);
         return;
       }
       if (!objId) return;
-      handleObjectClick(objId, el);
+      handleObjectClick(objId, el, ev);
     };
 
     el.addEventListener("click", (e) => {
       e.stopPropagation();
-      activate();
+      activate(e);
     });
 
     el.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        activate();
+        activate(e);
       }
     });
   });
@@ -576,7 +633,7 @@ function evaluateAutoAchievements() {
   }
 }
 
-function handleObjectClick(objId, el) {
+function handleObjectClick(objId, el, ev) {
   const hoverReadout = document.getElementById("hover-readout");
   if (OBJECT_META[objId]) {
     hoverReadout.textContent = OBJECT_META[objId].label;
@@ -602,14 +659,13 @@ function handleObjectClick(objId, el) {
       playSfx("plant");
       return;
     case "plushie1":
-      triggerAnimation(el, "fx-bounce");
-      spawnBubble(16, 44, "boop! <3");
-      playSfx("plushie");
+      handleMichaelaClick(el);
       return;
     case "plushie2":
-      triggerAnimation(el, "fx-bounce");
-      spawnBubble(20, 82, "hi friend!");
-      playSfx("plushie");
+      handleMarjorieClick(el, ev);
+      return;
+    case "jamir":
+      handleJamirTap(ev);
       return;
     default:
       openObjectWindow(objId);
@@ -709,15 +765,28 @@ function triggerAnimation(el, className) {
   el.classList.add(className);
 }
 
-function spawnBubble(leftPercent, topPercent, text) {
+function spawnBubble(leftPercent, topPercent, text, extraClass, subText) {
   const layer = document.getElementById("fx-layer");
+  if (!layer) return;
   const bubble = document.createElement("span");
-  bubble.className = "fx-bubble";
+  bubble.className = extraClass ? `fx-bubble ${extraClass}` : "fx-bubble";
   bubble.style.left = `${leftPercent}%`;
   bubble.style.top = `${topPercent}%`;
-  bubble.textContent = text;
+
+  const mainSpan = document.createElement("span");
+  mainSpan.className = "bubble-main";
+  mainSpan.textContent = text;
+  bubble.appendChild(mainSpan);
+
+  if (subText) {
+    const subSpan = document.createElement("span");
+    subSpan.className = "bubble-sub";
+    subSpan.textContent = subText;
+    bubble.appendChild(subSpan);
+  }
+
   layer.appendChild(bubble);
-  setTimeout(() => bubble.remove(), 1200);
+  setTimeout(() => bubble.remove(), extraClass === "is-chomp" ? 650 : 1650);
 }
 
 function showToast(text) {
@@ -727,6 +796,531 @@ function showToast(text) {
   toast.textContent = text;
   container.appendChild(toast);
   setTimeout(() => toast.remove(), 2800);
+}
+
+function syncPosterRoomImage() {
+  const posterImg = document.getElementById("room-poster-img");
+  const placeholder = document.getElementById("room-poster-placeholder");
+  if (!posterImg) return;
+  const src = PORTFOLIO_CONFIG.posterImage || "";
+  if (src) {
+    posterImg.setAttribute("href", src);
+    posterImg.style.display = "inline";
+    if (placeholder) placeholder.style.display = "none";
+  } else {
+    posterImg.removeAttribute("href");
+    posterImg.style.display = "none";
+    if (placeholder) placeholder.style.display = "inline";
+  }
+}
+
+/* ==========================================================================
+   MICHAELA — THE TALKING PLUSHIE
+   ========================================================================== */
+const MICHAELA_LINES = [
+  { text: "hey fa", sub: "", excited: false },
+  { text: "你好!", sub: "hello!", excited: false },
+  { text: "哈哈!", sub: "haha!", excited: true },
+  { text: "谢谢!", sub: "thank you!", excited: false },
+  { text: "再见!", sub: "bye!", excited: false },
+  { text: "你在干嘛?", sub: "what are you doing?", excited: true }
+];
+
+function setupMichaelaPlushie() {
+  const el = document.getElementById("obj-plushie-1");
+  if (!el) return;
+
+  // Occasional subtle eye blink
+  setInterval(() => {
+    el.classList.add("is-blinking");
+    setTimeout(() => el.classList.remove("is-blinking"), 150);
+  }, 3900);
+
+  // Occasional slight idle head tilt
+  setInterval(() => {
+    el.classList.add("is-tilting");
+    setTimeout(() => el.classList.remove("is-tilting"), 950);
+  }, 6700);
+}
+
+function handleMichaelaClick(el) {
+  const target = el || document.getElementById("obj-plushie-1");
+  if (!target) return;
+
+  const now = Date.now();
+  // Short cooldown so rapid clicks don't spam speech bubbles
+  if (now - appState.michaela.lastSpokeAt < 1100) {
+    triggerAnimation(target, "is-tilting");
+    setTimeout(() => target.classList.remove("is-tilting"), 450);
+    return;
+  }
+  appState.michaela.lastSpokeAt = now;
+
+  let idx = Math.floor(Math.random() * MICHAELA_LINES.length);
+  if (idx === appState.michaela.lastIndex) {
+    idx = (idx + 1 + Math.floor(Math.random() * (MICHAELA_LINES.length - 1))) % MICHAELA_LINES.length;
+  }
+  appState.michaela.lastIndex = idx;
+  const chosen = MICHAELA_LINES[idx];
+
+  triggerAnimation(target, chosen.excited ? "is-excited-shake" : "is-speaking-wiggle");
+  setTimeout(() => {
+    target.classList.remove("is-excited-shake", "is-speaking-wiggle");
+  }, 500);
+
+  spawnBubble(15.6, 42, chosen.text, "is-michaela", chosen.sub);
+  playSfx("michaela");
+
+  const hoverReadout = document.getElementById("hover-readout");
+  if (hoverReadout) {
+    hoverReadout.textContent = chosen.sub ? `Michaela: ${chosen.text} (${chosen.sub})` : `Michaela: ${chosen.text}`;
+  }
+}
+
+/* ==========================================================================
+   MARJORIE — THE BITING PLUSHIE
+   ========================================================================== */
+const MARJORIE_WORDS = ["bite", "nom.", "again.", "hm."];
+let marjorieResetTimer = null;
+
+function setupMarjoriePlushie() {
+  const el = document.getElementById("obj-plushie-2");
+  if (!el) return;
+
+  // Occasional idle wobble & small head movement
+  setInterval(() => {
+    if (appState.marjorie.biting) return;
+    if (Math.random() < 0.55) {
+      triggerAnimation(el, "is-wobbling");
+      setTimeout(() => el.classList.remove("is-wobbling"), 650);
+    } else {
+      el.classList.add("is-head-bob");
+      setTimeout(() => el.classList.remove("is-head-bob"), 550);
+    }
+  }, 5600);
+}
+
+function setMarjorieMouthOpen(open) {
+  const closedMouth = document.getElementById("marjorie-mouth-closed");
+  const openMouth = document.getElementById("marjorie-mouth-open");
+  if (closedMouth) closedMouth.style.display = open ? "none" : "inline";
+  if (openMouth) openMouth.style.display = open ? "inline" : "none";
+}
+
+function resetMarjorieToIdle() {
+  const el = document.getElementById("obj-plushie-2");
+  if (!el) return;
+  appState.marjorie.biting = false;
+  setMarjorieMouthOpen(false);
+  el.classList.remove("is-biting", "is-recoiling", "is-angry-shake", "is-wobbling", "is-head-bob");
+}
+
+function getStagePercentFromEvent(ev, fallbackLeft, fallbackTop) {
+  const stage = document.getElementById("room-stage");
+  if (ev && typeof ev.clientX === "number" && typeof ev.clientY === "number" && stage) {
+    const rect = stage.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const lp = Math.min(92, Math.max(8, ((ev.clientX - rect.left) / rect.width) * 100));
+      const tp = Math.min(90, Math.max(10, ((ev.clientY - rect.top) / rect.height) * 100));
+      return { left: lp, top: tp };
+    }
+  }
+  return { left: fallbackLeft, top: fallbackTop };
+}
+
+function handleMarjorieClick(el, ev) {
+  const target = el || document.getElementById("obj-plushie-2");
+  if (!target) return;
+
+  const now = Date.now();
+  // Short cooldown so rapid clicks don't spam
+  if (now - appState.marjorie.lastReactAt < 950) {
+    return;
+  }
+  appState.marjorie.lastReactAt = now;
+
+  if (marjorieResetTimer) clearTimeout(marjorieResetTimer);
+  resetMarjorieToIdle();
+
+  const behaviors = ["bite_pointer", "open_mouth", "aggressive_shake", "angry_wobble"];
+  let idx = Math.floor(Math.random() * behaviors.length);
+  if (idx === appState.marjorie.lastIndex) {
+    idx = (idx + 1 + Math.floor(Math.random() * (behaviors.length - 1))) % behaviors.length;
+  }
+  appState.marjorie.lastIndex = idx;
+  const action = behaviors[idx];
+
+  const hoverReadout = document.getElementById("hover-readout");
+  const word = MARJORIE_WORDS[Math.floor(Math.random() * MARJORIE_WORDS.length)];
+  const showBubble = now - appState.marjorie.lastBubbleAt > 1400;
+
+  if (action === "bite_pointer") {
+    appState.marjorie.biting = true;
+    setMarjorieMouthOpen(true);
+    triggerAnimation(target, "is-biting");
+    playSfx("marjorie");
+
+    const pos = getStagePercentFromEvent(ev, 20, 77);
+    spawnBubble(pos.left, pos.top, "*CHOMP*", "is-chomp");
+    if (showBubble) {
+      appState.marjorie.lastBubbleAt = now;
+      setTimeout(() => spawnBubble(20, 76, Math.random() < 0.5 ? "bite" : "nom.", "is-marjorie"), 180);
+    }
+    if (hoverReadout) hoverReadout.textContent = "Marjorie bit your finger!";
+
+    marjorieResetTimer = setTimeout(() => {
+      setMarjorieMouthOpen(false);
+      target.classList.remove("is-biting");
+      triggerAnimation(target, "is-recoiling");
+      marjorieResetTimer = setTimeout(resetMarjorieToIdle, 340);
+    }, 340);
+  } else if (action === "open_mouth") {
+    appState.marjorie.biting = true;
+    setMarjorieMouthOpen(true);
+    target.classList.add("is-head-bob");
+    playSfx("marjorie");
+    if (showBubble) {
+      appState.marjorie.lastBubbleAt = now;
+      spawnBubble(20, 76, word, "is-marjorie");
+    }
+    if (hoverReadout) hoverReadout.textContent = "Marjorie opens her mouth quietly...";
+    marjorieResetTimer = setTimeout(resetMarjorieToIdle, 560);
+  } else if (action === "aggressive_shake") {
+    appState.marjorie.biting = true;
+    setMarjorieMouthOpen(true);
+    triggerAnimation(target, "is-angry-shake");
+    playSfx("marjorie");
+    if (showBubble) {
+      appState.marjorie.lastBubbleAt = now;
+      spawnBubble(20, 76, Math.random() < 0.5 ? "again." : "bite", "is-marjorie");
+    }
+    if (hoverReadout) hoverReadout.textContent = "Marjorie shakes menacingly!";
+    marjorieResetTimer = setTimeout(resetMarjorieToIdle, 540);
+  } else {
+    appState.marjorie.biting = true;
+    triggerAnimation(target, "is-wobbling");
+    playSfx("plushie");
+    if (showBubble) {
+      appState.marjorie.lastBubbleAt = now;
+      spawnBubble(20, 76, "hm.", "is-marjorie");
+    }
+    if (hoverReadout) hoverReadout.textContent = "Marjorie wobbles, then sits still.";
+    marjorieResetTimer = setTimeout(resetMarjorieToIdle, 650);
+  }
+}
+
+/* ==========================================================================
+   JAMIR THE PIXEL CAT (Cozy Room Resident)
+   ========================================================================== */
+const JAMIR_SPOTS = [
+  { id: "centerRug", x: 148, y: 164, label: "resting on the woven rug" },
+  { id: "nearWindow", x: 112, y: 156, label: "sunbathing near the window" },
+  { id: "byComputer", x: 204, y: 158, label: "sitting beside the computer desk" },
+  { id: "sunlitRug", x: 174, y: 172, label: "lounging on the warm rug" },
+  { id: "onBed", x: 64, y: 110, label: "curled up on the cozy bed", preferPose: "sleep" },
+  { id: "nearMichaela", x: 56, y: 112, label: "napping beside Michaela", preferPose: "sleep" },
+  { id: "nearMarjorie", x: 80, y: 166, label: "curled up near Marjorie", preferPose: "sleep" }
+];
+
+const JAMIR_DIALOGUE_WORDS = ["67", "gae", "hi"];
+
+const JAMIR_PET_REACTIONS = [
+  { text: "Jamir is happy. ♥", cls: "is-cat-heart" },
+  { text: "Jamir purrs~ ♥", cls: "is-cat-heart" },
+  { text: "hi", cls: "is-jamir" },
+  { text: "67", cls: "is-jamir" },
+  { text: "gae", cls: "is-jamir" }
+];
+
+let jamirWalkTimer = null;
+let jamirTagHideTimer = null;
+let jamirHappyResetTimer = null;
+let jamirTailWagTimer = null;
+
+function setupJamirCat() {
+  const jamirEl = document.getElementById("obj-jamir");
+  const labelsLayer = document.getElementById("object-labels-layer");
+  if (!jamirEl || !labelsLayer) return;
+
+  let nameTag = document.getElementById("jamir-name-tag");
+  if (!nameTag) {
+    nameTag = document.createElement("span");
+    nameTag.id = "jamir-name-tag";
+    nameTag.className = "jamir-name-tag";
+    nameTag.textContent = "Jamir";
+    labelsLayer.appendChild(nameTag);
+  }
+
+  // Place Jamir cleanly at starting rug spot without an initial slide from (0,0)
+  jamirEl.style.transition = "none";
+  applyJamirCoords(appState.jamir.x, appState.jamir.y);
+  void jamirEl.getBoundingClientRect();
+  jamirEl.style.transition = "";
+  setJamirPose("sit");
+
+  const revealTag = () => {
+    nameTag.classList.add("is-visible");
+  };
+  const hideTag = () => {
+    nameTag.classList.remove("is-visible");
+  };
+
+  jamirEl.addEventListener("mouseenter", revealTag);
+  jamirEl.addEventListener("focus", revealTag);
+  jamirEl.addEventListener("mouseleave", hideTag);
+  jamirEl.addEventListener("blur", hideTag);
+
+  // Support petting/stroking on tablets & desktop pointers
+  jamirEl.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse" && e.buttons === 0) return;
+    const now = Date.now();
+    if (now - appState.jamir.lastRubAt > 950) {
+      appState.jamir.lastRubAt = now;
+      petJamir("rub", e);
+    }
+  });
+
+  // Periodic blinking
+  setInterval(() => {
+    if (appState.jamir.pose === "sleep" || appState.jamir.pose === "happy") return;
+    jamirEl.classList.add("is-blinking");
+    setTimeout(() => jamirEl.classList.remove("is-blinking"), 150);
+  }, 4200);
+
+  // Periodic natural wandering & cozy idle behavior
+  setInterval(() => {
+    if (appState.jamir.walking || appState.jamir.pose === "happy") return;
+    const roll = Math.random();
+    if (roll < 0.38) {
+      const candidates = JAMIR_SPOTS.filter((s) => s.id !== appState.jamir.spotId);
+      const nextSpot = candidates[Math.floor(Math.random() * candidates.length)];
+      if (nextSpot) moveJamirToSpot(nextSpot);
+    } else if (roll < 0.56) {
+      setJamirPose("look");
+    } else if (roll < 0.74) {
+      setJamirPose("sleep");
+    } else if (roll < 0.88) {
+      setJamirPose("stretch");
+    } else {
+      setJamirPose("sit");
+      wagJamirTail(1400);
+    }
+  }, 7600);
+}
+
+function wagJamirTail(durationMs = 1500) {
+  const jamirEl = document.getElementById("obj-jamir");
+  if (!jamirEl) return;
+  jamirEl.classList.add("is-tail-wagging");
+  if (jamirTailWagTimer) clearTimeout(jamirTailWagTimer);
+  jamirTailWagTimer = setTimeout(() => {
+    jamirEl.classList.remove("is-tail-wagging");
+  }, durationMs);
+}
+
+function applyJamirCoords(x, y) {
+  const jamirEl = document.getElementById("obj-jamir");
+  const nameTag = document.getElementById("jamir-name-tag");
+  // Clamp strictly inside safe bedroom coordinates for 20px-wide chubby Jamir
+  const safeX = Math.max(52, Math.min(222, Math.round(x)));
+  const safeY = Math.max(108, Math.min(174, Math.round(y)));
+  appState.jamir.x = safeX;
+  appState.jamir.y = safeY;
+  if (jamirEl) {
+    jamirEl.style.transform = `translate(${safeX}px, ${safeY}px)`;
+  }
+  if (nameTag) {
+    nameTag.style.left = `${((safeX + 10) / 320) * 100}%`;
+    nameTag.style.top = `${((safeY - 2) / 200) * 100}%`;
+  }
+}
+
+function setJamirPose(pose) {
+  const jamirEl = document.getElementById("obj-jamir");
+  if (!jamirEl) return;
+  appState.jamir.pose = pose;
+  jamirEl.setAttribute("data-pose", pose);
+  jamirEl.classList.toggle("is-walking", pose === "walk");
+  jamirEl.classList.toggle("is-sleeping", pose === "sleep");
+
+  const poseLayers = jamirEl.querySelectorAll(".jamir-pose");
+  poseLayers.forEach((layer) => {
+    const active = layer.classList.contains(`jamir-pose-${pose}`);
+    layer.style.display = active ? "inline" : "none";
+  });
+}
+
+function moveJamirToSpot(spot) {
+  const jamirEl = document.getElementById("obj-jamir");
+  const spriteEl = document.getElementById("jamir-sprite");
+  if (!jamirEl || !spot) return;
+
+  if (jamirWalkTimer) clearTimeout(jamirWalkTimer);
+  const movingLeft = spot.x < appState.jamir.x;
+  appState.jamir.facing = movingLeft ? "left" : "right";
+  if (spriteEl) {
+    if (movingLeft) {
+      spriteEl.setAttribute("transform", "scale(-1, 1) translate(-20, 0)");
+    } else {
+      spriteEl.removeAttribute("transform");
+    }
+  }
+
+  const jumpingBed = spot.id === "onBed" || spot.id === "nearMichaela" || appState.jamir.spotId === "onBed" || appState.jamir.spotId === "nearMichaela";
+  if (jumpingBed) {
+    triggerAnimation(jamirEl, "is-jumping");
+    setTimeout(() => jamirEl.classList.remove("is-jumping"), 700);
+  }
+
+  appState.jamir.walking = true;
+  setJamirPose("walk");
+  applyJamirCoords(spot.x, spot.y);
+
+  jamirWalkTimer = setTimeout(() => {
+    appState.jamir.walking = false;
+    appState.jamir.spotId = spot.id;
+    const nextPose = spot.preferPose || (Math.random() < 0.28 ? "stretch" : Math.random() < 0.55 ? "look" : "sit");
+    setJamirPose(nextPose);
+  }, 1680);
+}
+
+function moveJamirTowardPointer(ev) {
+  const stage = document.getElementById("room-stage");
+  if (!stage || !ev || typeof ev.clientX !== "number") return;
+  const rect = stage.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const targetX = ((ev.clientX - rect.left) / rect.width) * 320 - 8;
+  const targetY = ((ev.clientY - rect.top) / rect.height) * 200 - 8;
+  // Clamp strictly onto walkable rug/floor space (avoiding desk/bed/plushies)
+  const clampedX = Math.max(84, Math.min(220, Math.round(targetX)));
+  const clampedY = Math.max(150, Math.min(174, Math.round(targetY)));
+  moveJamirToSpot({ id: "pointerSpot", x: clampedX, y: clampedY, label: "walking over to you" });
+}
+
+function showJamirNameBriefly() {
+  const nameTag = document.getElementById("jamir-name-tag");
+  if (!nameTag) return;
+  nameTag.classList.add("is-visible");
+  if (jamirTagHideTimer) clearTimeout(jamirTagHideTimer);
+  jamirTagHideTimer = setTimeout(() => {
+    nameTag.classList.remove("is-visible");
+  }, 2400);
+}
+
+function handleJamirTap(ev) {
+  const jamirEl = document.getElementById("obj-jamir");
+  const hoverReadout = document.getElementById("hover-readout");
+  if (!jamirEl) return;
+
+  showJamirNameBriefly();
+  const now = Date.now();
+  const canSpeak = now - appState.jamir.lastSpokeAt >= 1100;
+
+  const actions = ["say_hi", "say_67", "say_gae", "meow", "stretch", "walk_away", "sit"];
+  let idx = Math.floor(Math.random() * actions.length);
+  if (idx === appState.jamir.lastReactIndex) {
+    idx = (idx + 1) % actions.length;
+  }
+  appState.jamir.lastReactIndex = idx;
+  const action = actions[idx];
+
+  const bubbleLeft = ((appState.jamir.x + 10) / 320) * 100;
+  const bubbleTop = Math.max(8, ((appState.jamir.y - 3) / 200) * 100);
+
+  if (action === "walk_away") {
+    const candidates = JAMIR_SPOTS.filter((s) => s.id !== appState.jamir.spotId);
+    const nextSpot = candidates[Math.floor(Math.random() * candidates.length)];
+    if (nextSpot) moveJamirToSpot(nextSpot);
+    playSfx("click");
+    if (hoverReadout) hoverReadout.textContent = "Jamir trots over to another spot.";
+    return;
+  }
+
+  if (action === "stretch") {
+    setJamirPose("stretch");
+    wagJamirTail(1400);
+    playSfx("cat");
+    if (hoverReadout) hoverReadout.textContent = "Jamir does a big cozy stretch.";
+    if (jamirHappyResetTimer) clearTimeout(jamirHappyResetTimer);
+    jamirHappyResetTimer = setTimeout(() => {
+      if (!appState.jamir.walking && appState.jamir.pose === "stretch") setJamirPose("sit");
+    }, 2000);
+    return;
+  }
+
+  if (action === "sit") {
+    setJamirPose("sit");
+    wagJamirTail(1200);
+    playSfx("cat");
+    if (hoverReadout) hoverReadout.textContent = "Jamir sits down neatly.";
+    return;
+  }
+
+  if (action === "say_hi" || action === "say_67" || action === "say_gae") {
+    const word = action === "say_hi" ? "hi" : action === "say_67" ? "67" : "gae";
+    setJamirPose("look");
+    wagJamirTail(1600);
+    playSfx("cat");
+    if (canSpeak) {
+      appState.jamir.lastSpokeAt = now;
+      spawnBubble(bubbleLeft, bubbleTop, word, "is-jamir");
+    }
+    if (hoverReadout) hoverReadout.textContent = `Jamir: "${word}"`;
+    if (jamirHappyResetTimer) clearTimeout(jamirHappyResetTimer);
+    jamirHappyResetTimer = setTimeout(() => {
+      if (!appState.jamir.walking && appState.jamir.pose === "look") setJamirPose("sit");
+    }, 1800);
+    return;
+  }
+
+  // "meow" reaction (also supports pet fallback cleanly)
+  petJamir("tap", ev);
+}
+
+function petJamir(source, ev) {
+  const jamirEl = document.getElementById("obj-jamir");
+  const hoverReadout = document.getElementById("hover-readout");
+  if (!jamirEl) return;
+
+  if (jamirWalkTimer) {
+    clearTimeout(jamirWalkTimer);
+    jamirWalkTimer = null;
+    appState.jamir.walking = false;
+  }
+
+  appState.jamir.petCount += 1;
+  setJamirPose("happy");
+  triggerAnimation(jamirEl, "is-purring");
+  wagJamirTail(2200);
+  playSfx("cat");
+  showJamirNameBriefly();
+
+  const now = Date.now();
+  const canSpeak = now - appState.jamir.lastSpokeAt >= 1050;
+  if (canSpeak) {
+    appState.jamir.lastSpokeAt = now;
+    const reaction = appState.jamir.petCount === 1
+      ? JAMIR_PET_REACTIONS[0]
+      : JAMIR_PET_REACTIONS[Math.floor(Math.random() * JAMIR_PET_REACTIONS.length)];
+    const bubbleLeft = ((appState.jamir.x + 10) / 320) * 100;
+    const bubbleTop = Math.max(8, ((appState.jamir.y - 3) / 200) * 100);
+    spawnBubble(bubbleLeft, bubbleTop, source === "rub" && Math.random() < 0.4 ? "♥ purr! ♥" : reaction.text, reaction.cls);
+  }
+
+  if (hoverReadout) {
+    hoverReadout.textContent = "Jamir is happy.";
+  }
+
+  if (jamirHappyResetTimer) clearTimeout(jamirHappyResetTimer);
+  jamirHappyResetTimer = setTimeout(() => {
+    if (!appState.jamir.walking && appState.jamir.pose === "happy") {
+      if (source === "rub" && ev && Math.random() < 0.35) {
+        moveJamirTowardPointer(ev);
+      } else {
+        setJamirPose("sit");
+      }
+    }
+  }, 2100);
 }
 
 /* ==========================================================================
@@ -744,9 +1338,13 @@ function playSfx(type) {
     const tones = {
       click: [{ f: 520, d: 0.05 }],
       open: [{ f: 440, d: 0.06 }, { f: 660, d: 0.08 }],
+      doorOpen: [{ f: 196, d: 0.07 }, { f: 262, d: 0.08 }, { f: 392, d: 0.11 }],
       close: [{ f: 540, d: 0.05 }, { f: 360, d: 0.07 }],
       lamp: [{ f: 390, d: 0.05 }, { f: 520, d: 0.06 }],
       plushie: [{ f: 680, d: 0.06 }, { f: 840, d: 0.08 }],
+      michaela: [{ f: 660, d: 0.05 }, { f: 880, d: 0.05 }, { f: 784, d: 0.07 }],
+      marjorie: [{ f: 320, d: 0.04 }, { f: 210, d: 0.06 }],
+      cat: [{ f: 784, d: 0.055 }, { f: 988, d: 0.065 }, { f: 880, d: 0.08 }],
       plant: [{ f: 587, d: 0.06 }, { f: 740, d: 0.08 }],
       chime: [{ f: 659, d: 0.08 }, { f: 880, d: 0.11 }],
       egg: [{ f: 523, d: 0.07 }, { f: 659, d: 0.07 }, { f: 784, d: 0.12 }],
@@ -793,7 +1391,7 @@ function openObjectWindow(objId) {
   playSfx("open");
   const layer = document.getElementById("window-layer");
   const win = document.createElement("section");
-  win.className = `pixel-window ${meta.isCms ? "cms-window" : ""}`;
+  win.className = `pixel-window ${meta.isCms ? "cms-window" : ""} ${meta.isPoster ? "poster-window" : ""}`;
   win.setAttribute("role", "dialog");
   win.setAttribute("aria-label", meta.title);
   win.dataset.object = objId;
@@ -839,8 +1437,9 @@ function closeObjectWindow(objId) {
   const win = appState.openWindows.get(objId);
   if (!win) return;
   playSfx("close");
-  win.remove();
   appState.openWindows.delete(objId);
+  win.classList.add("is-closing");
+  setTimeout(() => win.remove(), 150);
 
   if (objId === "notebook") {
     appState.notebookPin = "";
@@ -927,6 +1526,7 @@ function renderWindowBody(objId, body) {
     case "window": renderThoughtsWindow(body); break;
     case "drawer": renderDrawerWindow(body); break;
     case "mailbox": renderMailboxWindow(body); break;
+    case "poster": renderPosterWindow(body); break;
     case "cms": renderCmsWindow(body); break;
   }
 }
@@ -1214,7 +1814,7 @@ function renderBookshelfWindow(body) {
       } else {
         const swatch = document.createElement("div");
         swatch.className = "book-spine-swatch";
-        swatch.style.backgroundColor = book.spineColor || "#F5D8E8";
+        swatch.style.backgroundColor = book.spineColor || "#B5185F";
         swatch.style.marginBottom = "10px";
         detail.appendChild(swatch);
       }
@@ -1280,7 +1880,7 @@ function renderBookshelfWindow(body) {
     } else {
       const swatch = document.createElement("span");
       swatch.className = "book-spine-swatch";
-      swatch.style.backgroundColor = book.spineColor || "#F5D8E8";
+      swatch.style.backgroundColor = book.spineColor || "#B5185F";
       card.appendChild(swatch);
     }
 
@@ -2146,14 +2746,14 @@ function renderThoughtsWindow(body) {
 
 /* 9. HIDDEN DRAWER — SECRETS, ACHIEVEMENTS, HIDDEN PAGES */
 function buildPixelIconSvg(iconName, unlocked) {
-  const color = unlocked ? "#4A3242" : "#8B7584";
+  const color = unlocked ? "#FEFEE0" : "#6FA6A3";
   const paths = {
-    star: `<rect x="7" y="2" width="2" height="12" fill="${color}"/><rect x="2" y="7" width="12" height="2" fill="${color}"/><rect x="4" y="4" width="8" height="8" fill="#FFF0A5"/>`,
-    heart: `<rect x="3" y="4" width="4" height="4" fill="#FF91C8"/><rect x="9" y="4" width="4" height="4" fill="#FF91C8"/><rect x="3" y="6" width="10" height="4" fill="#FF91C8"/><rect x="5" y="10" width="6" height="2" fill="#FF91C8"/><rect x="7" y="12" width="2" height="1" fill="#FF91C8"/>`,
-    book: `<rect x="3" y="2" width="10" height="12" fill="${color}"/><rect x="5" y="4" width="6" height="8" fill="#AEEDE3"/>`,
-    music: `<rect x="5" y="3" width="6" height="2" fill="${color}"/><rect x="5" y="3" width="2" height="8" fill="${color}"/><rect x="10" y="3" width="2" height="8" fill="${color}"/><rect x="3" y="9" width="4" height="3" fill="#FF91C8"/><rect x="8" y="9" width="4" height="3" fill="#FF91C8"/>`,
-    camera: `<rect x="2" y="5" width="12" height="8" fill="${color}"/><rect x="6" y="7" width="4" height="4" fill="#AEEDE3"/>`,
-    crown: `<rect x="2" y="10" width="12" height="3" fill="#FFF0A5"/><rect x="2" y="5" width="2" height="5" fill="#FFF0A5"/><rect x="7" y="4" width="2" height="6" fill="#FFF0A5"/><rect x="12" y="5" width="2" height="5" fill="#FFF0A5"/>`
+    star: `<rect x="7" y="2" width="2" height="12" fill="${color}"/><rect x="2" y="7" width="12" height="2" fill="${color}"/><rect x="4" y="4" width="8" height="8" fill="#D0E86E"/>`,
+    heart: `<rect x="3" y="4" width="4" height="4" fill="#B5185F"/><rect x="9" y="4" width="4" height="4" fill="#B5185F"/><rect x="3" y="6" width="10" height="4" fill="#B5185F"/><rect x="5" y="10" width="6" height="2" fill="#B5185F"/><rect x="7" y="12" width="2" height="1" fill="#B5185F"/>`,
+    book: `<rect x="3" y="2" width="10" height="12" fill="${color}"/><rect x="5" y="4" width="6" height="8" fill="#35C1C2"/>`,
+    music: `<rect x="5" y="3" width="6" height="2" fill="${color}"/><rect x="5" y="3" width="2" height="8" fill="${color}"/><rect x="10" y="3" width="2" height="8" fill="${color}"/><rect x="3" y="9" width="4" height="3" fill="#B5185F"/><rect x="8" y="9" width="4" height="3" fill="#B5185F"/>`,
+    camera: `<rect x="2" y="5" width="12" height="8" fill="${color}"/><rect x="6" y="7" width="4" height="4" fill="#35C1C2"/>`,
+    crown: `<rect x="2" y="10" width="12" height="3" fill="#D0E86E"/><rect x="2" y="5" width="2" height="5" fill="#D0E86E"/><rect x="7" y="4" width="2" height="6" fill="#D0E86E"/><rect x="12" y="5" width="2" height="5" fill="#D0E86E"/>`
   };
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 16 16");
@@ -2423,10 +3023,203 @@ function renderMailboxWindow(body) {
   body.appendChild(panel);
 }
 
+/* 11. LEVI ACKERMAN WALL POSTER INSPECTOR */
+function renderPosterWindow(body) {
+  body.innerHTML = "";
+  const savedPoster = PORTFOLIO_CONFIG.posterImage || "";
+  const previewSrc = appState.posterDraftImage !== null ? appState.posterDraftImage : savedPoster;
+  const hasDraft = appState.posterDraftImage !== null;
+
+  const card = document.createElement("div");
+  card.className = "pixel-panel poster-inspect-card";
+
+  const frame = document.createElement("div");
+  frame.className = "poster-frame-wrap";
+  frame.setAttribute("role", "button");
+  frame.setAttribute("tabindex", "0");
+  frame.setAttribute("aria-label", previewSrc ? "View Levi Ackerman poster larger" : "Levi Ackerman wall poster frame placeholder");
+
+  const renderPlaceholder = (titleText, subText) => {
+    frame.innerHTML = "";
+    const fb = document.createElement("div");
+    fb.className = "poster-empty-box";
+    const t = document.createElement("strong");
+    t.textContent = titleText || "LEVI ACKERMAN POSTER";
+    const s = document.createElement("span");
+    s.className = "meta-line";
+    s.style.margin = "0";
+    s.textContent = subText || "No poster image uploaded yet. Tap Choose Image below!";
+    fb.appendChild(t);
+    fb.appendChild(s);
+    frame.appendChild(fb);
+  };
+
+  if (previewSrc) {
+    const img = document.createElement("img");
+    img.src = previewSrc;
+    img.alt = "Levi Ackerman wall poster";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => {
+      renderPlaceholder("IMAGE NOT LOADED", "Check the file path or choose a JPG, PNG, or WEBP from this device.");
+    });
+    frame.appendChild(img);
+  } else {
+    renderPlaceholder();
+  }
+
+  const openPosterBigger = () => {
+    if (previewSrc) {
+      openLightbox(previewSrc, "LEVI ACKERMAN", "humanity's strongest soldier");
+    } else {
+      playSfx("click");
+      showToast("Choose a Levi Ackerman poster image below first!");
+    }
+  };
+  frame.addEventListener("click", openPosterBigger);
+  frame.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openPosterBigger();
+    }
+  });
+
+  const plaque = document.createElement("div");
+  plaque.className = "poster-plaque";
+  plaque.textContent = hasDraft ? "PREVIEW READY (NOT SAVED)" : "LEVI ACKERMAN";
+
+  const quote = document.createElement("p");
+  quote.className = "poster-quote";
+  quote.textContent = "\"humanity's strongest soldier\"";
+
+  const flavor = document.createElement("p");
+  flavor.className = "meta-line";
+  flavor.style.margin = "0";
+  flavor.textContent = hasDraft
+    ? "Preview looks good? Tap Save Poster to put it on your bedroom wall."
+    : previewSrc
+      ? "Aspect ratio preserved so nothing gets cropped. Tap Inspect Closer for full view."
+      : "Upload your own Levi Ackerman picture (JPG, JPEG, PNG, or WEBP) to hang it on the bedroom wall.";
+
+  const btnRow = document.createElement("div");
+  btnRow.className = "btn-row";
+  btnRow.style.justifyContent = "center";
+
+  if (previewSrc) {
+    const inspectBtn = document.createElement("button");
+    inspectBtn.type = "button";
+    inspectBtn.className = "mini-link-btn yellow";
+    inspectBtn.textContent = "Inspect Closer";
+    inspectBtn.addEventListener("click", openPosterBigger);
+    btnRow.appendChild(inspectBtn);
+  }
+
+  const uploadInput = document.createElement("input");
+  uploadInput.type = "file";
+  uploadInput.accept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+  uploadInput.className = "file-pick-input";
+
+  const pickBtn = document.createElement("button");
+  pickBtn.type = "button";
+  pickBtn.className = "mini-link-btn";
+  pickBtn.textContent = previewSrc ? "Replace Image" : "Upload Poster Image";
+  pickBtn.addEventListener("click", () => {
+    uploadInput.value = "";
+    uploadInput.click();
+  });
+
+  uploadInput.addEventListener("change", async () => {
+    const file = uploadInput.files?.[0];
+    if (!file) return;
+    if (!isAcceptedImageFile(file)) {
+      playSfx("error");
+      showToast("Please pick a JPG, JPEG, PNG, or WEBP image.");
+      return;
+    }
+    try {
+      const dataUrl = await processUploadedImageFile(file, 900, 0.84);
+      appState.posterDraftImage = dataUrl;
+      playSfx("open");
+      showToast(`Preview loaded (${file.name}). Tap Save Poster to apply!`);
+      renderPosterWindow(body);
+    } catch (err) {
+      playSfx("error");
+      showToast(err?.message || "Could not read that image file. Try JPG, PNG, or WEBP.");
+    }
+  });
+
+  btnRow.appendChild(uploadInput);
+  btnRow.appendChild(pickBtn);
+
+  if (hasDraft) {
+    const savePosterBtn = document.createElement("button");
+    savePosterBtn.type = "button";
+    savePosterBtn.className = "mini-link-btn yellow";
+    savePosterBtn.textContent = "Save Poster";
+    savePosterBtn.addEventListener("click", () => {
+      PORTFOLIO_CONFIG.posterImage = appState.posterDraftImage;
+      appState.posterDraftImage = null;
+      persistCmsConfig();
+      syncPosterRoomImage();
+      playSfx("unlock");
+      showToast("Levi poster saved onto your bedroom wall!");
+      renderPosterWindow(body);
+    });
+    btnRow.appendChild(savePosterBtn);
+
+    const discardBtn = document.createElement("button");
+    discardBtn.type = "button";
+    discardBtn.className = "mini-link-btn lavender";
+    discardBtn.textContent = "Cancel Preview";
+    discardBtn.addEventListener("click", () => {
+      appState.posterDraftImage = null;
+      playSfx("click");
+      renderPosterWindow(body);
+    });
+    btnRow.appendChild(discardBtn);
+  } else if (savedPoster) {
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "mini-link-btn danger-btn";
+    removeBtn.textContent = "Remove Image";
+    removeBtn.addEventListener("click", () => {
+      PORTFOLIO_CONFIG.posterImage = "";
+      persistCmsConfig();
+      syncPosterRoomImage();
+      playSfx("close");
+      showToast("Poster image removed.");
+      renderPosterWindow(body);
+    });
+    btnRow.appendChild(removeBtn);
+  }
+
+  const cmsShortcutBtn = document.createElement("button");
+  cmsShortcutBtn.type = "button";
+  cmsShortcutBtn.className = "mini-link-btn lavender";
+  cmsShortcutBtn.textContent = "Manage Poster in CMS";
+  cmsShortcutBtn.addEventListener("click", () => {
+    appState.activeCmsSection = "poster";
+    openObjectWindow("cms");
+  });
+  btnRow.appendChild(cmsShortcutBtn);
+
+  const storageNote = document.createElement("p");
+  storageNote.className = "cms-note";
+  storageNote.textContent = "Browser uploads save on this tablet/device. For GitHub Pages, upload your image into ./assets/images/ and use EDIT MY ROOM -> Manage Poster -> Download script.js.";
+
+  card.appendChild(frame);
+  card.appendChild(plaque);
+  card.appendChild(quote);
+  card.appendChild(flavor);
+  card.appendChild(btnRow);
+  card.appendChild(storageNote);
+  body.appendChild(card);
+}
+
 /* ==========================================================================
    OWNER CONTENT MANAGEMENT SYSTEM ("EDIT MY ROOM")
    ========================================================================== */
 const CMS_SECTIONS = [
+  { key: "poster", label: "Manage Poster" },
   { key: "books", label: "Manage Books" },
   { key: "projects", label: "Manage Projects" },
   { key: "photography", label: "Manage Photography" },
@@ -2468,6 +3261,132 @@ function createTextArea(value, placeholder) {
   return area;
 }
 
+function isAcceptedImageFile(file) {
+  if (!file) return false;
+  const mime = String(file.type || "").toLowerCase();
+  const name = String(file.name || "").toLowerCase();
+  // Some Android file pickers omit file.type (""), so allow empty MIME and validate on image decode
+  if (!mime && !name) return false;
+  if (mime) {
+    return /^image\/(jpeg|jpg|png|webp|pjpeg)$/i.test(mime);
+  }
+  return /\.(jpe?g|png|webp)$/i.test(name);
+}
+
+function processUploadedImageFile(file, maxDim = 900, quality = 0.84) {
+  return new Promise((resolve, reject) => {
+    if (!file) {
+      reject(new Error("No file selected."));
+      return;
+    }
+    if (!isAcceptedImageFile(file)) {
+      reject(new Error("Unsupported format. Use JPG, JPEG, PNG, or WEBP."));
+      return;
+    }
+
+    const loadBitmapAndResize = (src, isObjectUrl, fallbackDataUrl) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const origW = img.naturalWidth || img.width;
+          const origH = img.naturalHeight || img.height;
+          if (!origW || !origH) {
+            if (isObjectUrl) URL.revokeObjectURL(src);
+            reject(new Error("Image has invalid dimensions."));
+            return;
+          }
+          let w = origW;
+          let h = origH;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.max(1, Math.round((h * maxDim) / w));
+              w = maxDim;
+            } else {
+              w = Math.max(1, Math.round((w * maxDim) / h));
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            if (isObjectUrl) URL.revokeObjectURL(src);
+            if (fallbackDataUrl) {
+              resolve(fallbackDataUrl);
+            } else {
+              reject(new Error("Canvas not available."));
+            }
+            return;
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          const lowerType = String(file.type || "").toLowerCase();
+          const lowerName = String(file.name || "").toLowerCase();
+          const isPng = lowerType === "image/png" || /\.png$/i.test(lowerName);
+          const outMime = isPng && file.size < 320000 ? "image/png" : "image/jpeg";
+          const resultUrl = canvas.toDataURL(outMime, quality);
+          if (isObjectUrl) URL.revokeObjectURL(src);
+          resolve(resultUrl);
+        } catch {
+          if (isObjectUrl) URL.revokeObjectURL(src);
+          if (fallbackDataUrl) {
+            resolve(fallbackDataUrl);
+          } else {
+            reject(new Error("Could not process that image."));
+          }
+        }
+      };
+      img.onerror = () => {
+        if (isObjectUrl) URL.revokeObjectURL(src);
+        if (fallbackDataUrl && fallbackDataUrl.startsWith("data:image/")) {
+          resolve(fallbackDataUrl);
+        } else {
+          reject(new Error("Could not decode image. Please pick a JPG, PNG, or WEBP file."));
+        }
+      };
+      img.src = src;
+    };
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawResult = typeof reader.result === "string" ? reader.result : "";
+      if (rawResult) {
+        loadBitmapAndResize(rawResult, false, rawResult);
+      } else if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+        const objUrl = URL.createObjectURL(file);
+        loadBitmapAndResize(objUrl, true, "");
+      } else {
+        reject(new Error("Could not read file contents."));
+      }
+    };
+    reader.onerror = () => {
+      if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+        const objUrl = URL.createObjectURL(file);
+        loadBitmapAndResize(objUrl, true, "");
+      } else {
+        reject(new Error("FileReader could not read the selected file."));
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// Keep alias so both upload helpers share the exact same tested implementation
+const compressImageFile = processUploadedImageFile;
+
+function readAndResizeImage(file, callback, onError) {
+  processUploadedImageFile(file, 860, 0.82)
+    .then((dataUrl) => callback(dataUrl))
+    .catch((err) => {
+      if (typeof onError === "function") {
+        onError(err);
+      } else {
+        playSfx("error");
+        showToast(err?.message || "Could not load that image.");
+      }
+    });
+}
+
 function createImageUploader(initialValue, assetFolderHint, onChange) {
   const box = document.createElement("div");
   box.className = "upload-box";
@@ -2486,15 +3405,19 @@ function createImageUploader(initialValue, assetFolderHint, onChange) {
     previewImg.style.display = "none";
   }
 
-  const pickLabel = document.createElement("label");
-  pickLabel.className = "file-pick-label";
-  pickLabel.textContent = "Upload JPG / PNG / WEBP";
-
   const fileInput = document.createElement("input");
   fileInput.type = "file";
   fileInput.accept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
   fileInput.className = "file-pick-input";
-  pickLabel.appendChild(fileInput);
+
+  const pickBtn = document.createElement("button");
+  pickBtn.type = "button";
+  pickBtn.className = "file-pick-label";
+  pickBtn.textContent = "Upload JPG / PNG / WEBP";
+  pickBtn.addEventListener("click", () => {
+    fileInput.value = "";
+    fileInput.click();
+  });
 
   const clearImgBtn = document.createElement("button");
   clearImgBtn.type = "button";
@@ -2509,17 +3432,18 @@ function createImageUploader(initialValue, assetFolderHint, onChange) {
 
   const note = document.createElement("p");
   note.className = "cms-note";
-  note.textContent = `Uploaded files show a preview and save on THIS tablet only. To make an image visible to everyone on GitHub Pages, upload it to ${assetFolderHint} on GitHub and type that path above.`;
+  note.textContent = `Uploaded files preview right away and save on THIS device's browser storage. For GitHub Pages (static hosting), put the image inside ${assetFolderHint} in your repository, enter that path above, and Download script.js.`;
 
-  fileInput.addEventListener("change", () => {
+  fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
     if (!file) return;
-    if (!/^image\/(jpeg|png|webp)$/i.test(file.type) && !/\.(jpg|jpeg|png|webp)$/i.test(file.name)) {
+    if (!isAcceptedImageFile(file)) {
       playSfx("error");
       showToast("Please choose a JPG, JPEG, PNG, or WEBP image.");
       return;
     }
-    readAndResizeImage(file, (dataUrl) => {
+    try {
+      const dataUrl = await processUploadedImageFile(file, 860, 0.82);
       currentValue = dataUrl;
       previewImg.src = dataUrl;
       previewImg.style.display = "block";
@@ -2527,7 +3451,10 @@ function createImageUploader(initialValue, assetFolderHint, onChange) {
       onChange(currentValue);
       playSfx("open");
       showToast(`Preview ready (${file.name}). Remember to tap Save!`);
-    });
+    } catch (err) {
+      playSfx("error");
+      showToast(err?.message || "Could not load that image.");
+    }
   });
 
   pathInput.addEventListener("input", () => {
@@ -2554,7 +3481,8 @@ function createImageUploader(initialValue, assetFolderHint, onChange) {
   });
 
   previewRow.appendChild(previewImg);
-  previewRow.appendChild(pickLabel);
+  previewRow.appendChild(fileInput);
+  previewRow.appendChild(pickBtn);
   previewRow.appendChild(clearImgBtn);
 
   box.appendChild(previewRow);
@@ -2565,38 +3493,6 @@ function createImageUploader(initialValue, assetFolderHint, onChange) {
     el: box,
     getValue: () => currentValue
   };
-}
-
-function readAndResizeImage(file, callback) {
-  const reader = new FileReader();
-  reader.onload = () => {
-    const rawResult = String(reader.result || "");
-    const img = new Image();
-    img.onload = () => {
-      const maxDim = 860;
-      let w = img.width;
-      let h = img.height;
-      if (w > maxDim || h > maxDim) {
-        if (w >= h) {
-          h = Math.round((h * maxDim) / w);
-          w = maxDim;
-        } else {
-          w = Math.round((w * maxDim) / h);
-          h = maxDim;
-        }
-      }
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, w, h);
-      const outType = file.type === "image/png" && file.size < 260000 ? "image/png" : "image/jpeg";
-      callback(canvas.toDataURL(outType, 0.82));
-    };
-    img.onerror = () => callback(rawResult);
-    img.src = rawResult;
-  };
-  reader.readAsDataURL(file);
 }
 
 function renderCmsWindow(body) {
@@ -2638,6 +3534,8 @@ function renderCmsWindow(body) {
     PORTFOLIO_CONFIG = loadMergedConfig();
     appState.hasLocalCmsChanges = false;
     appState.cmsConfirmKey = null;
+    appState.posterDraftImage = null;
+    syncPosterRoomImage();
     refreshOpenVisitorWindows();
     playSfx("close");
     showToast("Reset to published script.js content.");
@@ -2676,6 +3574,7 @@ function renderCmsWindow(body) {
   main.className = "cms-main";
 
   switch (appState.activeCmsSection) {
+    case "poster": renderCmsPoster(main); break;
     case "books": renderCmsBooks(main); break;
     case "projects": renderCmsProjects(main); break;
     case "photography": renderCmsPhotography(main); break;
@@ -2692,6 +3591,193 @@ function renderCmsWindow(body) {
   shell.appendChild(nav);
   shell.appendChild(main);
   body.appendChild(shell);
+}
+
+/* --- CMS SECTION 0: MANAGE LEVI ACKERMAN POSTER --- */
+function renderCmsPoster(container) {
+  const savedPoster = PORTFOLIO_CONFIG.posterImage || "";
+  const stagedSrc = appState.posterDraftImage !== null ? appState.posterDraftImage : savedPoster;
+  const hasDraft = appState.posterDraftImage !== null;
+
+  const panel = document.createElement("div");
+  panel.className = "pixel-panel";
+
+  const heading = document.createElement("h3");
+  heading.className = "panel-heading";
+  heading.textContent = "Wall Poster Frame (Levi Ackerman)";
+  panel.appendChild(heading);
+
+  const sub = document.createElement("p");
+  sub.className = "meta-line";
+  sub.textContent = "Upload JPG, JPEG, PNG, or WEBP. Aspect ratio is always preserved so Levi's face is never cropped.";
+  panel.appendChild(sub);
+
+  // Live Preview Stage (Preview BEFORE saving)
+  const previewStage = document.createElement("div");
+  previewStage.className = "poster-preview-stage";
+
+  if (stagedSrc) {
+    const img = document.createElement("img");
+    img.src = stagedSrc;
+    img.alt = "Levi Ackerman poster preview";
+    img.addEventListener("error", () => {
+      previewStage.innerHTML = "";
+      const errMsg = document.createElement("p");
+      errMsg.className = "cms-note";
+      errMsg.textContent = "Preview could not load that path. Choose an image file or check the ./assets/images/ filename.";
+      previewStage.appendChild(errMsg);
+    });
+    previewStage.appendChild(img);
+  } else {
+    const emptyText = document.createElement("p");
+    emptyText.className = "cms-note";
+    emptyText.textContent = "Clean empty wall frame placeholder (no poster uploaded yet).";
+    previewStage.appendChild(emptyText);
+  }
+
+  panel.appendChild(previewStage);
+
+  // Hidden file input + explicit button for reliable Android tablet picker
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+  fileInput.className = "file-pick-input";
+
+  const btnRow = document.createElement("div");
+  btnRow.className = "btn-row";
+
+  const pickBtn = document.createElement("button");
+  pickBtn.type = "button";
+  pickBtn.className = "pixel-btn";
+  pickBtn.textContent = stagedSrc ? "Replace Poster Image" : "Upload Poster Image";
+  pickBtn.addEventListener("click", () => {
+    fileInput.value = "";
+    fileInput.click();
+  });
+
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    if (!isAcceptedImageFile(file)) {
+      playSfx("error");
+      showToast("Please pick a JPG, JPEG, PNG, or WEBP image.");
+      return;
+    }
+    try {
+      const dataUrl = await processUploadedImageFile(file, 900, 0.84);
+      appState.posterDraftImage = dataUrl;
+      playSfx("open");
+      showToast(`Preview ready (${file.name}). Tap Save Poster to update the room!`);
+      renderCmsWindow(container.closest(".win-body"));
+    } catch (err) {
+      playSfx("error");
+      showToast(err?.message || "Could not load that image.");
+    }
+  });
+
+  btnRow.appendChild(fileInput);
+  btnRow.appendChild(pickBtn);
+
+  if (hasDraft) {
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "pixel-btn primary-btn";
+    saveBtn.textContent = "Save Poster";
+    saveBtn.addEventListener("click", () => {
+      PORTFOLIO_CONFIG.posterImage = appState.posterDraftImage || "";
+      appState.posterDraftImage = null;
+      persistCmsConfig();
+      syncPosterRoomImage();
+      playSfx("unlock");
+      showToast("Wall poster saved and updated in the room!");
+      renderCmsWindow(container.closest(".win-body"));
+    });
+    btnRow.appendChild(saveBtn);
+
+    const cancelDraftBtn = document.createElement("button");
+    cancelDraftBtn.type = "button";
+    cancelDraftBtn.className = "pixel-btn";
+    cancelDraftBtn.textContent = "Cancel Preview";
+    cancelDraftBtn.addEventListener("click", () => {
+      appState.posterDraftImage = null;
+      playSfx("click");
+      renderCmsWindow(container.closest(".win-body"));
+    });
+    btnRow.appendChild(cancelDraftBtn);
+  }
+
+  if (savedPoster || stagedSrc) {
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "pixel-btn danger-btn";
+    removeBtn.textContent = "Remove Image";
+    removeBtn.addEventListener("click", () => {
+      appState.posterDraftImage = null;
+      PORTFOLIO_CONFIG.posterImage = "";
+      persistCmsConfig();
+      syncPosterRoomImage();
+      playSfx("close");
+      showToast("Poster image removed (showing clean frame placeholder).");
+      renderCmsWindow(container.closest(".win-body"));
+    });
+    btnRow.appendChild(removeBtn);
+  }
+
+  panel.appendChild(btnRow);
+
+  // Optional GitHub Pages relative image path field
+  const pathForm = document.createElement("form");
+  pathForm.className = "cms-form-grid";
+  pathForm.style.marginTop = "12px";
+
+  const pathInput = createTextInput(
+    stagedSrc.startsWith("data:") ? "" : stagedSrc,
+    "./assets/images/levi.jpg"
+  );
+  pathForm.appendChild(createLabeledField("Or GitHub Repository Image Path (Permanent for all visitors)", pathInput));
+
+  const pathRow = document.createElement("div");
+  pathRow.className = "btn-row";
+  pathRow.style.marginTop = "0";
+  const previewPathBtn = document.createElement("button");
+  previewPathBtn.type = "button";
+  previewPathBtn.className = "mini-link-btn";
+  previewPathBtn.textContent = "Preview Path";
+  previewPathBtn.addEventListener("click", () => {
+    appState.posterDraftImage = pathInput.value.trim();
+    playSfx("click");
+    renderCmsWindow(container.closest(".win-body"));
+  });
+
+  const savePathBtn = document.createElement("button");
+  savePathBtn.type = "submit";
+  savePathBtn.className = "mini-link-btn yellow";
+  savePathBtn.textContent = "Save Path to Poster";
+  pathRow.appendChild(previewPathBtn);
+  pathRow.appendChild(savePathBtn);
+  pathForm.appendChild(pathRow);
+
+  pathForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    PORTFOLIO_CONFIG.posterImage = pathInput.value.trim();
+    appState.posterDraftImage = null;
+    persistCmsConfig();
+    syncPosterRoomImage();
+    playSfx("unlock");
+    showToast(PORTFOLIO_CONFIG.posterImage ? "Poster path saved!" : "Poster cleared.");
+    renderCmsWindow(container.closest(".win-body"));
+  });
+
+  panel.appendChild(pathForm);
+
+  const infoBox = document.createElement("div");
+  infoBox.className = "cms-banner";
+  infoBox.style.marginTop = "12px";
+  infoBox.style.marginBottom = "0";
+  infoBox.textContent = "Static Website Note: Uploading an image from your Android tablet stores it in this browser's localStorage so you can preview and keep it on this device. To publish your Levi poster for everyone on GitHub Pages, upload the image to ./assets/images/ in your GitHub repo, save the path (or Download script.js above), and replace script.js on GitHub.";
+  panel.appendChild(infoBox);
+
+  container.appendChild(panel);
 }
 
 async function exportUpdatedScript(body) {
@@ -2768,17 +3854,21 @@ function renderCmsBooks(container) {
 
   const colorSelect = document.createElement("select");
   colorSelect.className = "cms-select";
-  [
-    { v: "#FF91C8", l: "Hot Pink" },
-    { v: "#F5D8E8", l: "Baby Pink" },
-    { v: "#AEEDE3", l: "Mint Green" },
-    { v: "#D6C3FA", l: "Lavender" },
-    { v: "#FFF0A5", l: "Butter Yellow" }
-  ].forEach((c) => {
+  const spineChoices = [
+    { v: "#B5185F", l: "Cherry Rose" },
+    { v: "#35C1C2", l: "Strong Cyan" },
+    { v: "#D0E86E", l: "Lime Cream" },
+    { v: "#FEFEE0", l: "Light Yellow" },
+    { v: "#8B5A3C", l: "Warm Wood" }
+  ];
+  if (editing?.spineColor && !spineChoices.some((c) => c.v === editing.spineColor)) {
+    spineChoices.push({ v: editing.spineColor, l: `Saved (${editing.spineColor})` });
+  }
+  spineChoices.forEach((c) => {
     const opt = document.createElement("option");
     opt.value = c.v;
     opt.textContent = c.l;
-    if ((editing?.spineColor || "#FF91C8") === c.v) opt.selected = true;
+    if ((editing?.spineColor || "#B5185F") === c.v) opt.selected = true;
     colorSelect.appendChild(opt);
   });
 
@@ -2956,7 +4046,7 @@ function renderCmsProjects(container) {
 
   const shotsPanel = document.createElement("div");
   shotsPanel.className = "pixel-panel";
-  shotsPanel.style.background = "#FAF3F7";
+  shotsPanel.style.background = "var(--teal-inset)";
   const shotsHead = document.createElement("strong");
   shotsHead.textContent = `Project Screenshots (${shotsList.length})`;
   shotsPanel.appendChild(shotsHead);
