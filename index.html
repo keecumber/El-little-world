@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <title>EL'S LITTLE WORLD</title>
+    <meta name="description" content="An interactive Minecraft-inspired pastel Y2K bedroom portfolio." />
+    <meta property="og:title" content="EL'S LITTLE WORLD" />
+    <meta property="og:description" content="An interactive Minecraft-inspired pastel Y2K bedroom portfolio." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./script.js" defer></script>
+  </head>
+  <body>
+    <!-- =========================================================
+         STARTING TITLE SCREEN
+         ========================================================= -->
+    <section id="title-screen" class="title-screen" aria-label="Welcome screen">
+      <div class="title-clouds" aria-hidden="true">
+        <div class="pixel-cloud cloud-a"></div>
+        <div class="pixel-cloud cloud-b"></div>
+        <div class="pixel-cloud cloud-c"></div>
+      </div>
+
+      <main class="title-card pixel-box">
+        <div class="title-roof-strip" aria-hidden="true">
+          <span class="tile pink"></span>
+          <span class="tile mint"></span>
+          <span class="tile lavender"></span>
+          <span class="tile yellow"></span>
+          <span class="tile pink"></span>
+          <span class="tile mint"></span>
+          <span class="tile lavender"></span>
+          <span class="tile yellow"></span>
+        </div>
+
+        <div class="title-content">
+          <div class="title-emblem" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="56" height="56" shape-rendering="crispEdges">
+              <!-- Pixel Grass & Flower House Icon -->
+              <rect x="4" y="14" width="24" height="14" fill="#FFF8F2" />
+              <rect x="2" y="12" width="28" height="4" fill="#FF91C8" />
+              <rect x="6" y="8" width="20" height="4" fill="#F5D8E8" />
+              <rect x="10" y="4" width="12" height="4" fill="#D6C3FA" />
+              <rect x="13" y="18" width="6" height="10" fill="#B68158" />
+              <rect x="7" y="18" width="4" height="4" fill="#AEEDE3" />
+              <rect x="21" y="18" width="4" height="4" fill="#AEEDE3" />
+              <rect x="2" y="28" width="28" height="3" fill="#73C86B" />
+              <rect x="4" y="14" width="2" height="14" fill="#4A3242" />
+              <rect x="26" y="14" width="2" height="14" fill="#4A3242" />
+            </svg>
+          </div>
+
+          <h1 class="main-title">EL'S LITTLE WORLD</h1>
+          <p class="subtitle">"a little world made of the things I love."</p>
+
+          <button id="enter-room-btn" type="button" class="pixel-btn primary-btn">
+            [ ENTER ROOM ]
+          </button>
+
+          <p class="start-hint">click around. there are things to discover.</p>
+        </div>
+      </main>
+    </section>
+
+    <!-- =========================================================
+         INTERACTIVE BEDROOM VIEW
+         ========================================================= -->
+    <div id="room-app" class="room-app is-hidden" aria-hidden="true">
+      <!-- Top Bar (Compact HUD) -->
+      <header class="room-topbar">
+        <div class="topbar-brand">
+          <span class="brand-name">EL'S LITTLE WORLD</span>
+          <span class="hud-sep" aria-hidden="true">·</span>
+          <button
+            id="hud-clock-btn"
+            type="button"
+            class="hud-clock"
+            title="Click to switch 12h / 24h clock"
+          >
+            12:00 PM
+          </button>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="hud-sky-btn" type="button" class="hud-btn" title="Change window scenery">
+            Sky: <span id="hud-sky-label">Day</span>
+          </button>
+          <button id="hud-lamp-btn" type="button" class="hud-btn" title="Toggle room lighting">
+            Lamp: <span id="hud-lamp-label">Bright</span>
+          </button>
+          <button id="hud-labels-btn" type="button" class="hud-btn" aria-pressed="false" title="Show or hide object labels">
+            Labels
+          </button>
+          <button id="hud-mute-btn" type="button" class="hud-btn" aria-pressed="false" title="Mute or unmute sound effects">
+            Sound: <span id="hud-mute-label">On</span>
+          </button>
+          <button id="hud-edit-btn" type="button" class="hud-btn hud-edit-btn" title="Open owner editing panel">
+            EDIT MY ROOM
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Centered Interactive Bedroom Stage -->
+      <main id="room-stage-wrap" class="room-stage-wrap" data-lighting="bright" data-sky="day">
+        <div id="room-stage" class="room-stage">
+          <!-- Crisp 320x200 Pixel-Art Minecraft-Inspired Pastel Bedroom SVG -->
+          <svg
+            id="room-svg"
+            class="room-svg"
+            viewBox="0 0 320 200"
+            preserveAspectRatio="xMidYMid meet"
+            shape-rendering="crispEdges"
+            role="img"
+            aria-label="Interactive pixel-art pastel Minecraft bedroom"
+          >
+            <defs>
+              <radialGradient id="lamp-glow-grad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#FFF0A5" stop-opacity="0.68" />
+                <stop offset="55%" stop-color="#FFD4A3" stop-opacity="0.25" />
+                <stop offset="100%" stop-color="#FFF0A5" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+
+            <!-- 1. WALLPAPER & ARCHITECTURAL WALLS -->
+            <rect x="0" y="0" width="320" height="136" fill="#FFF4F9" />
+            <!-- Subtle Pastel Pixel Stripes on Wall -->
+            <g fill="#FBE5F0">
+              <rect x="0" y="6" width="8" height="106" />
+              <rect x="16" y="6" width="8" height="106" />
+              <rect x="32" y="6" width="8" height="106" />
+              <rect x="48" y="6" width="8" height="106" />
+              <rect x="64" y="6" width="8" height="106" />
+              <rect x="80" y="6" width="8" height="106" />
+              <rect x="96" y="6" width="8" height="106" />
+              <rect x="112" y="6" width="8" height="106" />
+              <rect x="128" y="6" width="8" height="106" />
+              <rect x="144" y="6" width="8" height="106" />
+              <rect x="160" y="6" width="8" height="106" />
+              <rect x="176" y="6" width="8" height="106" />
+              <rect x="192" y="6" width="8" height="106" />
+              <rect x="208" y="6" width="8" height="106" />
+              <rect x="224" y="6" width="8" height="106" />
+              <rect x="240" y="6" width="8" height="106" />
+              <rect x="256" y="6" width="8" height="106" />
+              <rect x="272" y="6" width="8" height="106" />
+              <rect x="288" y="6" width="8" height="106" />
+              <rect x="304" y="6" width="8" height="106" />
+            </g>
+
+            <!-- Top Ceiling Trim -->
+            <rect x="0" y="0" width="320" height="5" fill="#D6C3FA" />
+            <rect x="0" y="5" width="320" height="2" fill="#4A3242" />
+
+            <!-- Oak Wainscoting (Lower Wall) -->
+            <rect x="0" y="112" width="320" height="24" fill="#D9B18E" />
+            <rect x="0" y="112" width="320" height="2" fill="#4A3242" />
+            <rect x="0" y="114" width="320" height="2" fill="#EBC8A8" />
+            <g fill="#C69A75">
+              <rect x="0" y="118" width="2" height="18" />
+              <rect x="20" y="118" width="2" height="18" />
+              <rect x="40" y="118" width="2" height="18" />
+              <rect x="60" y="118" width="2" height="18" />
+              <rect x="80" y="118" width="2" height="18" />
+              <rect x="100" y="118" width="2" height="18" />
+              <rect x="120" y="118" width="2" height="18" />
+              <rect x="140" y="118" width="2" height="18" />
+              <rect x="160" y="118" width="2" height="18" />
+              <rect x="180" y="118" width="2" height="18" />
+              <rect x="200" y="118" width="2" height="18" />
+              <rect x="220" y="118" width="2" height="18" />
+              <rect x="240" y="118" width="2" height="18" />
+              <rect x="260" y="118" width="2" height="18" />
+              <rect x="280" y="118" width="2" height="18" />
+              <rect x="300" y="118" width="2" height="18" />
+            </g>
+            <rect x="0" y="134" width="320" height="2" fill="#4A3242" />
+
+            <!-- 2. MINECRAFT OAK PLANK FLOOR -->
+            <rect x="0" y="136" width="320" height="64" fill="#D5A67D" />
+            <g fill="#C49269">
+              <rect x="0" y="144" width="320" height="1" />
+              <rect x="0" y="152" width="320" height="1" />
+              <rect x="0" y="160" width="320" height="1" />
+              <rect x="0" y="168" width="320" height="1" />
+              <rect x="0" y="176" width="320" height="1" />
+              <rect x="0" y="184" width="320" height="1" />
+              <rect x="0" y="192" width="320" height="1" />
+            </g>
+            <g fill="#B38057">
+              <rect x="24" y="136" width="1" height="8" />
+              <rect x="72" y="136" width="1" height="8" />
+              <rect x="128" y="136" width="1" height="8" />
+              <rect x="192" y="136" width="1" height="8" />
+              <rect x="256" y="136" width="1" height="8" />
+              <rect x="48" y="145" width="1" height="7" />
+              <rect x="104" y="145" width="1" height="7" />
+              <rect x="164" y="145" width="1" height="7" />
+              <rect x="228" y="145" width="1" height="7" />
+              <rect x="284" y="145" width="1" height="7" />
+              <rect x="16" y="161" width="1" height="7" />
+              <rect x="88" y="161" width="1" height="7" />
+              <rect x="148" y="161" width="1" height="7" />
+              <rect x="212" y="161" width="1" height="7" />
+              <rect x="276" y="161" width="1" height="7" />
+              <rect x="40" y="177" width="1" height="7" />
+              <rect x="116" y="177" width="1" height="7" />
+              <rect x="176" y="177" width="1" height="7" />
+              <rect x="240" y="177" width="1" height="7" />
+              <rect x="300" y="177" width="1" height="7" />
+            </g>
+
+            <!-- 3. DECORATIVE PIXEL PASTEL RUG -->
+            <g aria-hidden="true">
+              <rect x="88" y="150" width="144" height="40" fill="#4A3242" />
+              <rect x="90" y="152" width="140" height="36" fill="#FFFFFF" />
+              <!-- Checkered pastel blocks -->
+              <rect x="94" y="154" width="16" height="8" fill="#F5D8E8" />
+              <rect x="110" y="154" width="16" height="8" fill="#AEEDE3" />
+              <rect x="126" y="154" width="16" height="8" fill="#D6C3FA" />
+              <rect x="142" y="154" width="16" height="8" fill="#FFF0A5" />
+              <rect x="158" y="154" width="16" height="8" fill="#F5D8E8" />
+              <rect x="174" y="154" width="16" height="8" fill="#AEEDE3" />
+              <rect x="190" y="154" width="16" height="8" fill="#D6C3FA" />
+              <rect x="206" y="154" width="20" height="8" fill="#FFF0A5" />
+
+              <rect x="94" y="162" width="16" height="16" fill="#FFF0A5" />
+              <rect x="110" y="162" width="116" height="16" fill="#F5D8E8" />
+              <rect x="118" y="165" width="100" height="10" fill="#FFF8F2" />
+              <!-- Cute pixel heart woven in center of rug -->
+              <rect x="156" y="167" width="3" height="2" fill="#FF91C8" />
+              <rect x="161" y="167" width="3" height="2" fill="#FF91C8" />
+              <rect x="155" y="169" width="10" height="2" fill="#FF91C8" />
+              <rect x="157" y="171" width="6" height="2" fill="#FF91C8" />
+              <rect x="159" y="173" width="2" height="1" fill="#FF91C8" />
+
+              <rect x="94" y="178" width="16" height="8" fill="#D6C3FA" />
+              <rect x="110" y="178" width="16" height="8" fill="#FFF0A5" />
+              <rect x="126" y="178" width="16" height="8" fill="#AEEDE3" />
+              <rect x="142" y="178" width="16" height="8" fill="#F5D8E8" />
+              <rect x="158" y="178" width="16" height="8" fill="#D6C3FA" />
+              <rect x="174" y="178" width="16" height="8" fill="#FFF0A5" />
+              <rect x="190" y="178" width="16" height="8" fill="#AEEDE3" />
+              <rect x="206" y="178" width="20" height="8" fill="#F5D8E8" />
+              <!-- Rug Fringe -->
+              <g fill="#FFF8F2">
+                <rect x="85" y="153" width="3" height="2" />
+                <rect x="85" y="158" width="3" height="2" />
+                <rect x="85" y="163" width="3" height="2" />
+                <rect x="85" y="168" width="3" height="2" />
+                <rect x="85" y="173" width="3" height="2" />
+                <rect x="85" y="178" width="3" height="2" />
+                <rect x="85" y="183" width="3" height="2" />
+                <rect x="232" y="153" width="3" height="2" />
+                <rect x="232" y="158" width="3" height="2" />
+                <rect x="232" y="163" width="3" height="2" />
+                <rect x="232" y="168" width="3" height="2" />
+                <rect x="232" y="173" width="3" height="2" />
+                <rect x="232" y="178" width="3" height="2" />
+                <rect x="232" y="183" width="3" height="2" />
+              </g>
+            </g>
+
+            <!-- 4. DECORATIVE WALL POSTERS (Non-interactive art) -->
+            <!-- Poster Left of Clock: Pixel Cloud & Heart -->
+            <g aria-hidden="true">
+              <rect x="66" y="54" width="24" height="20" fill="#4A3242" />
+              <rect x="68" y="56" width="20" height="16" fill="#AEEDE3" />
+              <rect x="72" y="61" width="12" height="6" fill="#FFFFFF" />
+              <rect x="74" y="59" width="8" height="2" fill="#FFFFFF" />
+              <rect x="76" y="68" width="4" height="2" fill="#FF91C8" />
+            </g>
+            <!-- Poster Right of Window: Pixel Minecraft Grass Block Print -->
+            <g aria-hidden="true">
+              <rect x="216" y="20" width="22" height="22" fill="#4A3242" />
+              <rect x="218" y="22" width="18" height="18" fill="#FFF0A5" />
+              <rect x="222" y="26" width="10" height="3" fill="#73C86B" />
+              <rect x="224" y="29" width="2" height="1" fill="#73C86B" />
+              <rect x="228" y="29" width="2" height="1" fill="#73C86B" />
+              <rect x="222" y="29" width="10" height="7" fill="#A6744E" />
+            </g>
+            <!-- Cozy Door Trim on Far Right Wall -->
+            <g aria-hidden="true">
+              <rect x="294" y="18" width="26" height="118" fill="#C99A72" />
+              <rect x="294" y="18" width="2" height="118" fill="#4A3242" />
+              <rect x="298" y="22" width="22" height="112" fill="#FFF8F2" />
+              <rect x="302" y="28" width="14" height="38" fill="#F5D8E8" />
+              <rect x="302" y="76" width="14" height="48" fill="#F5D8E8" />
+            </g>
+
+            <!-- 5. FAIRY LIGHTS ALONG TOP WALL -->
+            <g class="fairy-lights" aria-hidden="true">
+              <rect x="0" y="9" width="320" height="1" fill="#6F5064" />
+              <rect x="18" y="10" width="3" height="3" class="bulb bulb-1" fill="#FFF0A5" />
+              <rect x="44" y="10" width="3" height="3" class="bulb bulb-2" fill="#FF91C8" />
+              <rect x="74" y="10" width="3" height="3" class="bulb bulb-3" fill="#AEEDE3" />
+              <rect x="104" y="10" width="3" height="3" class="bulb bulb-4" fill="#D6C3FA" />
+              <rect x="136" y="10" width="3" height="3" class="bulb bulb-1" fill="#FFF0A5" />
+              <rect x="168" y="10" width="3" height="3" class="bulb bulb-2" fill="#FF91C8" />
+              <rect x="200" y="10" width="3" height="3" class="bulb bulb-3" fill="#AEEDE3" />
+              <rect x="232" y="10" width="3" height="3" class="bulb bulb-4" fill="#D6C3FA" />
+              <rect x="264" y="10" width="3" height="3" class="bulb bulb-1" fill="#FFF0A5" />
+              <rect x="296" y="10" width="3" height="3" class="bulb bulb-2" fill="#FF91C8" />
+            </g>
+
+            <!-- 6. WINDOW & CHANGING SCENERY (Interactive: Thoughts) -->
+            <g id="obj-window" class="room-object" data-object="window" tabindex="0" role="button" aria-label="Window - Thoughts journal">
+              <!-- Window Outer Frame -->
+              <rect x="112" y="18" width="96" height="72" fill="#4A3242" />
+              <rect x="114" y="20" width="92" height="68" fill="#FFF8F2" />
+
+              <!-- Scenery Layers (Swapped via JS data-sky) -->
+              <g id="sky-day" class="sky-layer">
+                <rect x="118" y="24" width="84" height="60" fill="#B6ECFF" />
+                <!-- Grass & Hill -->
+                <rect x="118" y="68" width="84" height="16" fill="#73C86B" />
+                <rect x="118" y="74" width="84" height="10" fill="#5BB054" />
+                <rect x="128" y="64" width="28" height="4" fill="#73C86B" />
+                <!-- Pixel Sakura/Oak Tree -->
+                <rect x="180" y="58" width="4" height="12" fill="#8C5B3C" />
+                <rect x="174" y="48" width="16" height="10" fill="#FF91C8" />
+                <rect x="176" y="45" width="12" height="3" fill="#F5D8E8" />
+                <!-- Sun -->
+                <rect x="124" y="28" width="8" height="8" fill="#FFF0A5" />
+                <!-- Drifting Clouds -->
+                <g class="cloud-drift">
+                  <rect x="142" y="32" width="16" height="5" fill="#FFFFFF" />
+                  <rect x="145" y="29" width="10" height="3" fill="#FFFFFF" />
+                  <rect x="168" y="38" width="14" height="4" fill="#FFFFFF" />
+                  <rect x="171" y="36" width="8" height="2" fill="#FFFFFF" />
+                </g>
+              </g>
+
+              <g id="sky-sunset" class="sky-layer" style="display:none">
+                <rect x="118" y="24" width="84" height="20" fill="#D6C3FA" />
+                <rect x="118" y="44" width="84" height="16" fill="#FF91C8" />
+                <rect x="118" y="60" width="84" height="12" fill="#FFF0A5" />
+                <rect x="154" y="54" width="12" height="12" fill="#FFF8F2" />
+                <rect x="118" y="70" width="84" height="14" fill="#6F507B" />
+                <rect x="126" y="66" width="32" height="4" fill="#6F507B" />
+                <g class="cloud-drift">
+                  <rect x="130" y="34" width="18" height="4" fill="#F5D8E8" />
+                  <rect x="170" y="42" width="16" height="4" fill="#FFF0A5" />
+                </g>
+              </g>
+
+              <g id="sky-night" class="sky-layer" style="display:none">
+                <rect x="118" y="24" width="84" height="60" fill="#2A2049" />
+                <rect x="118" y="70" width="84" height="14" fill="#3C3268" />
+                <!-- Moon -->
+                <rect x="180" y="30" width="10" height="10" fill="#FFF0A5" />
+                <rect x="184" y="30" width="6" height="6" fill="#2A2049" />
+                <!-- Stars -->
+                <g class="star-twinkle" fill="#FFF8F2">
+                  <rect x="126" y="30" width="2" height="2" />
+                  <rect x="140" y="38" width="2" height="2" />
+                  <rect x="155" y="28" width="2" height="2" />
+                  <rect x="166" y="44" width="2" height="2" />
+                  <rect x="132" y="52" width="2" height="2" />
+                  <rect x="174" y="56" width="2" height="2" />
+                  <rect x="148" y="60" width="2" height="2" />
+                </g>
+                <!-- Fireflies -->
+                <rect x="136" y="66" width="2" height="2" fill="#AEEDE3" />
+                <rect x="168" y="68" width="2" height="2" fill="#FFF0A5" />
+              </g>
+
+              <g id="sky-rain" class="sky-layer" style="display:none">
+                <rect x="118" y="24" width="84" height="60" fill="#9BB5DF" />
+                <rect x="124" y="28" width="26" height="8" fill="#D5E3F7" />
+                <rect x="160" y="26" width="34" height="10" fill="#C4D6F2" />
+                <rect x="118" y="68" width="84" height="16" fill="#5A9C67" />
+                <g class="rain-fall" fill="#E6F7FF">
+                  <rect x="126" y="40" width="1" height="5" />
+                  <rect x="138" y="48" width="1" height="5" />
+                  <rect x="150" y="38" width="1" height="5" />
+                  <rect x="162" y="50" width="1" height="5" />
+                  <rect x="174" y="42" width="1" height="5" />
+                  <rect x="188" y="46" width="1" height="5" />
+                  <rect x="132" y="56" width="1" height="5" />
+                  <rect x="168" y="58" width="1" height="5" />
+                </g>
+              </g>
+
+              <!-- Window Mullions & Glass Glint -->
+              <rect x="159" y="24" width="2" height="60" fill="#FFF8F2" />
+              <rect x="118" y="53" width="84" height="2" fill="#FFF8F2" />
+              <rect x="122" y="28" width="4" height="2" fill="#FFFFFF" opacity="0.7" />
+              <rect x="122" y="30" width="2" height="3" fill="#FFFFFF" opacity="0.7" />
+
+              <!-- Animated Curtains -->
+              <g class="curtain-left">
+                <rect x="110" y="18" width="16" height="72" fill="#F5D8E8" />
+                <rect x="114" y="18" width="4" height="72" fill="#FF91C8" />
+                <rect x="122" y="18" width="4" height="72" fill="#E3B3CD" />
+                <rect x="110" y="18" width="16" height="2" fill="#4A3242" />
+              </g>
+              <g class="curtain-right">
+                <rect x="194" y="18" width="16" height="72" fill="#F5D8E8" />
+                <rect x="198" y="18" width="4" height="72" fill="#FF91C8" />
+                <rect x="206" y="18" width="4" height="72" fill="#E3B3CD" />
+                <rect x="194" y="18" width="16" height="2" fill="#4A3242" />
+              </g>
+
+              <!-- Window Sill -->
+              <rect x="108" y="88" width="104" height="5" fill="#4A3242" />
+              <rect x="110" y="89" width="100" height="3" fill="#E6B994" />
+            </g>
+
+            <!-- 7. WORKING WALL CLOCK (Interactive: Clock) -->
+            <g id="obj-clock" class="room-object" data-object="clock" tabindex="0" role="button" aria-label="Wall clock">
+              <rect x="68" y="22" width="20" height="20" fill="#4A3242" />
+              <rect x="70" y="24" width="16" height="16" fill="#AEEDE3" />
+              <rect x="72" y="26" width="12" height="12" fill="#FFFFFF" />
+              <!-- Clock ticks -->
+              <rect x="77" y="27" width="2" height="1" fill="#4A3242" />
+              <rect x="77" y="36" width="2" height="1" fill="#4A3242" />
+              <rect x="73" y="31" width="1" height="2" fill="#4A3242" />
+              <rect x="82" y="31" width="1" height="2" fill="#4A3242" />
+              <!-- Live Clock Hands (Rotated by script.js around 78,32) -->
+              <line id="clock-hour-hand" x1="78" y1="32" x2="78" y2="28" stroke="#4A3242" stroke-width="1.3" stroke-linecap="square" />
+              <line id="clock-minute-hand" x1="78" y1="32" x2="82" y2="32" stroke="#FF91C8" stroke-width="1" stroke-linecap="square" />
+              <rect x="77" y="31" width="2" height="2" fill="#4A3242" />
+            </g>
+
+            <!-- 8. BOOKSHELF (Interactive: Library) -->
+            <g id="obj-bookshelf" class="room-object" data-object="bookshelf" tabindex="0" role="button" aria-label="Bookshelf - Library">
+              <rect x="18" y="28" width="40" height="56" fill="#4A3242" />
+              <rect x="20" y="30" width="36" height="52" fill="#B9845B" />
+              <!-- Shelf Recesses -->
+              <rect x="22" y="32" width="32" height="14" fill="#6F4A33" />
+              <rect x="22" y="49" width="32" height="14" fill="#6F4A33" />
+              <rect x="22" y="66" width="32" height="14" fill="#6F4A33" />
+              <!-- Shelf 1 Books -->
+              <rect x="23" y="34" width="4" height="12" fill="#FF91C8" />
+              <rect x="28" y="35" width="4" height="11" fill="#AEEDE3" />
+              <rect x="33" y="33" width="5" height="13" fill="#D6C3FA" />
+              <rect x="39" y="36" width="4" height="10" fill="#FFF0A5" />
+              <rect x="44" y="34" width="4" height="12" fill="#FFFFFF" />
+              <rect x="49" y="35" width="4" height="11" fill="#F5D8E8" />
+              <!-- Shelf 2 Books -->
+              <rect x="23" y="51" width="5" height="12" fill="#FFF0A5" />
+              <rect x="29" y="52" width="4" height="11" fill="#FF91C8" />
+              <rect x="34" y="50" width="4" height="13" fill="#73C86B" />
+              <rect x="41" y="53" width="5" height="10" fill="#AEEDE3" />
+              <rect x="47" y="51" width="5" height="12" fill="#D6C3FA" />
+              <!-- Shelf 3 Books -->
+              <rect x="23" y="68" width="4" height="12" fill="#D6C3FA" />
+              <rect x="28" y="69" width="5" height="11" fill="#F5D8E8" />
+              <rect x="34" y="67" width="4" height="13" fill="#FFF0A5" />
+              <rect x="39" y="70" width="5" height="10" fill="#FF91C8" />
+              <rect x="46" y="68" width="6" height="12" fill="#AEEDE3" />
+            </g>
+
+            <!-- 9. CLICKABLE PLANT #1 (On top of Bookshelf) -->
+            <g id="obj-plant-1" class="room-object plant-item" data-object="plant1" tabindex="0" role="button" aria-label="Potted plant on bookshelf">
+              <rect x="24" y="18" width="12" height="10" fill="#4A3242" />
+              <rect x="25" y="19" width="10" height="8" fill="#D87E5B" />
+              <rect x="24" y="18" width="12" height="2" fill="#E89675" />
+              <!-- Minecraft Leaves & Flower -->
+              <rect x="24" y="12" width="12" height="6" fill="#73C86B" />
+              <rect x="27" y="8" width="6" height="4" fill="#56A751" />
+              <rect x="28" y="6" width="4" height="3" fill="#FF91C8" />
+              <rect x="29" y="7" width="2" height="1" fill="#FFF0A5" />
+            </g>
+
+            <!-- 10. MINECRAFT-STYLE BED (Interactive: Comfort Zone) -->
+            <g id="obj-bed" class="room-object" data-object="bed" tabindex="0" role="button" aria-label="Bed - Comfort Zone">
+              <!-- Headboard -->
+              <rect x="10" y="88" width="12" height="62" fill="#4A3242" />
+              <rect x="12" y="90" width="8" height="58" fill="#C48F65" />
+              <rect x="14" y="94" width="4" height="10" fill="#F5D8E8" />
+              <!-- Bed Frame & Mattress -->
+              <rect x="18" y="106" width="76" height="44" fill="#4A3242" />
+              <rect x="20" y="108" width="72" height="26" fill="#FFF8F2" />
+              <rect x="20" y="134" width="72" height="10" fill="#C48F65" />
+              <!-- Legs -->
+              <rect x="14" y="144" width="8" height="10" fill="#9E6E49" />
+              <rect x="84" y="144" width="8" height="10" fill="#9E6E49" />
+              <!-- Fluffy Pillow -->
+              <rect x="20" y="100" width="18" height="12" fill="#4A3242" />
+              <rect x="22" y="102" width="14" height="8" fill="#FFFFFF" />
+              <rect x="23" y="106" width="12" height="3" fill="#F5D8E8" />
+              <!-- Pastel Quilt Blanket -->
+              <rect x="36" y="108" width="56" height="26" fill="#F5D8E8" />
+              <rect x="36" y="108" width="10" height="26" fill="#AEEDE3" />
+              <rect x="52" y="114" width="14" height="10" fill="#D6C3FA" />
+              <rect x="70" y="114" width="14" height="10" fill="#FFF0A5" />
+              <rect x="36" y="128" width="56" height="6" fill="#FF91C8" />
+              <!-- Footboard -->
+              <rect x="86" y="116" width="8" height="36" fill="#4A3242" />
+              <rect x="88" y="118" width="4" height="32" fill="#C48F65" />
+            </g>
+
+            <!-- 11. INTERACTIVE PLUSHIE #1 (Pastel Bunny/Axolotl on Bed) -->
+            <g id="obj-plushie-1" class="room-object plushie-item" data-object="plushie1" tabindex="0" role="button" aria-label="Bunny plushie on bed">
+              <rect x="44" y="92" width="14" height="16" fill="#4A3242" />
+              <rect x="45" y="90" width="3" height="4" fill="#FF91C8" />
+              <rect x="54" y="90" width="3" height="4" fill="#FF91C8" />
+              <rect x="46" y="94" width="10" height="12" fill="#F5D8E8" />
+              <!-- Eyes & Blush -->
+              <rect x="48" y="97" width="2" height="2" fill="#4A3242" />
+              <rect x="52" y="97" width="2" height="2" fill="#4A3242" />
+              <rect x="47" y="100" width="2" height="1" fill="#FF91C8" />
+              <rect x="53" y="100" width="2" height="1" fill="#FF91C8" />
+            </g>
+
+            <!-- 12. NIGHTSTAND & CLICKABLE LAMP -->
+            <g id="obj-lamp" class="room-object" data-object="lamp" tabindex="0" role="button" aria-label="Bedside lamp - Change lighting">
+              <!-- Nightstand -->
+              <rect x="96" y="124" width="20" height="24" fill="#4A3242" />
+              <rect x="98" y="126" width="16" height="20" fill="#C99A72" />
+              <rect x="100" y="129" width="12" height="6" fill="#E6B994" />
+              <rect x="105" y="131" width="2" height="2" fill="#4A3242" />
+              <!-- Lamp Base & Shade -->
+              <rect x="104" y="118" width="4" height="6" fill="#FFF8F2" />
+              <rect x="100" y="106" width="12" height="12" fill="#4A3242" />
+              <rect x="102" y="108" width="8" height="8" fill="#FFF0A5" />
+              <rect x="108" y="118" width="1" height="4" fill="#FF91C8" />
+              <!-- Lamp Halo (Visible in warm/night mode) -->
+              <circle id="lamp-halo" cx="106" cy="112" r="46" fill="url(#lamp-glow-grad)" opacity="0" pointer-events="none" />
+            </g>
+
+            <!-- 13. JUKEBOX (Interactive: Music) -->
+            <g id="obj-jukebox" class="room-object" data-object="jukebox" tabindex="0" role="button" aria-label="Jukebox - Music player">
+              <rect x="12" y="150" width="38" height="40" fill="#4A3242" />
+              <rect x="14" y="152" width="34" height="36" fill="#9E6E49" />
+              <!-- Top Disc Slot -->
+              <rect x="16" y="154" width="30" height="5" fill="#AEEDE3" />
+              <rect x="22" y="156" width="18" height="2" fill="#4A3242" />
+              <!-- Pastel Speaker Front -->
+              <rect x="18" y="162" width="26" height="20" fill="#F5D8E8" />
+              <rect x="20" y="165" width="22" height="3" fill="#FF91C8" />
+              <rect x="20" y="170" width="22" height="3" fill="#D6C3FA" />
+              <rect x="20" y="175" width="22" height="3" fill="#AEEDE3" />
+              <!-- Floating Music Notes (Animated when playing) -->
+              <g id="jukebox-notes" class="jukebox-notes" opacity="0" pointer-events="none">
+                <rect x="20" y="140" width="2" height="6" fill="#FF91C8" />
+                <rect x="20" y="140" width="4" height="2" fill="#FF91C8" />
+                <rect x="18" y="144" width="3" height="2" fill="#FF91C8" />
+                <rect x="36" y="136" width="2" height="6" fill="#AEEDE3" />
+                <rect x="36" y="136" width="5" height="2" fill="#AEEDE3" />
+                <rect x="34" y="140" width="3" height="2" fill="#AEEDE3" />
+                <rect x="40" y="140" width="2" height="4" fill="#AEEDE3" />
+              </g>
+            </g>
+
+            <!-- 14. INTERACTIVE PLUSHIE #2 (Pastel Mint Creeper/Kitty Plushie by Rug) -->
+            <g id="obj-plushie-2" class="room-object plushie-item" data-object="plushie2" tabindex="0" role="button" aria-label="Mint plushie on floor">
+              <rect x="56" y="166" width="16" height="18" fill="#4A3242" />
+              <rect x="58" y="168" width="12" height="14" fill="#AEEDE3" />
+              <!-- Cute Pixel Face -->
+              <rect x="60" y="171" width="2" height="2" fill="#4A3242" />
+              <rect x="66" y="171" width="2" height="2" fill="#4A3242" />
+              <rect x="63" y="174" width="2" height="2" fill="#4A3242" />
+              <rect x="61" y="176" width="6" height="2" fill="#4A3242" />
+              <rect x="59" y="174" width="2" height="1" fill="#FF91C8" />
+              <rect x="67" y="174" width="2" height="1" fill="#FF91C8" />
+            </g>
+
+            <!-- 15. WALL SHELF ABOVE DESK (Camera + Plant #2 + Easter Egg Star) -->
+            <g aria-hidden="true">
+              <rect x="218" y="54" width="68" height="6" fill="#4A3242" />
+              <rect x="220" y="56" width="64" height="3" fill="#D9B18E" />
+            </g>
+
+            <!-- CAMERA (Interactive: Photography) -->
+            <g id="obj-camera" class="room-object" data-object="camera" tabindex="0" role="button" aria-label="Camera - Photography gallery">
+              <rect x="222" y="38" width="24" height="16" fill="#4A3242" />
+              <rect x="226" y="35" width="8" height="3" fill="#4A3242" />
+              <rect x="224" y="40" width="20" height="12" fill="#AEEDE3" />
+              <rect x="224" y="40" width="20" height="4" fill="#FFFFFF" />
+              <!-- Lens -->
+              <rect x="230" y="42" width="8" height="8" fill="#4A3242" />
+              <rect x="232" y="44" width="4" height="4" fill="#D6C3FA" />
+              <rect x="232" y="44" width="2" height="2" fill="#FFFFFF" />
+              <!-- Flash -->
+              <rect x="240" y="41" width="3" height="2" fill="#FFF0A5" />
+            </g>
+
+            <!-- EASTER EGG #1: Tiny Golden Pixel Star on Shelf -->
+            <g id="egg-star" class="room-object easter-egg" data-egg="star" tabindex="0" role="button" aria-label="Hidden golden pixel star">
+              <rect x="255" y="44" width="4" height="8" fill="#FFF0A5" />
+              <rect x="253" y="46" width="8" height="4" fill="#FFF0A5" />
+              <rect x="256" y="47" width="2" height="2" fill="#FF91C8" />
+            </g>
+
+            <!-- CLICKABLE PLANT #2 (Trailing Vine on Shelf) -->
+            <g id="obj-plant-2" class="room-object plant-item" data-object="plant2" tabindex="0" role="button" aria-label="Hanging ivy plant">
+              <rect x="268" y="42" width="12" height="12" fill="#4A3242" />
+              <rect x="270" y="44" width="8" height="8" fill="#F5D8E8" />
+              <rect x="268" y="36" width="14" height="8" fill="#73C86B" />
+              <rect x="272" y="34" width="6" height="4" fill="#56A751" />
+              <!-- Hanging vine leaves -->
+              <rect x="278" y="44" width="4" height="10" fill="#73C86B" />
+              <rect x="280" y="54" width="4" height="8" fill="#56A751" />
+              <rect x="278" y="62" width="3" height="5" fill="#73C86B" />
+            </g>
+
+            <!-- 16. COMPUTER DESK, COMPUTER, NOTEBOOK & HIDDEN DRAWER -->
+            <!-- Desk Structure -->
+            <g aria-hidden="true">
+              <rect x="210" y="110" width="84" height="42" fill="#4A3242" />
+              <rect x="212" y="112" width="80" height="6" fill="#E6B994" />
+              <rect x="214" y="118" width="6" height="34" fill="#B9845B" />
+              <rect x="258" y="118" width="34" height="34" fill="#C99A72" />
+            </g>
+
+            <!-- COMPUTER (Interactive: Projects) -->
+            <g id="obj-computer" class="room-object" data-object="computer" tabindex="0" role="button" aria-label="Computer - Projects">
+              <!-- Monitor Stand -->
+              <rect x="234" y="106" width="12" height="4" fill="#D6C3FA" />
+              <!-- Monitor Casing -->
+              <rect x="218" y="74" width="42" height="32" fill="#4A3242" />
+              <rect x="220" y="76" width="38" height="28" fill="#F5D8E8" />
+              <!-- Screen -->
+              <rect x="224" y="80" width="30" height="20" fill="#3B2838" />
+              <rect x="226" y="82" width="26" height="16" fill="#AEEDE3" />
+              <rect x="228" y="84" width="12" height="4" fill="#FFFFFF" />
+              <rect x="228" y="90" width="18" height="2" fill="#FF91C8" />
+              <rect x="228" y="94" width="10" height="2" fill="#D6C3FA" />
+              <!-- Keyboard & Mouse -->
+              <rect x="222" y="108" width="24" height="3" fill="#FFFFFF" />
+              <rect x="249" y="108" width="5" height="3" fill="#FF91C8" />
+            </g>
+
+            <!-- EASTER EGG #3: Tiny Heart Sticker on Monitor Corner -->
+            <g id="egg-sticker" class="room-object easter-egg" data-egg="sticker" tabindex="0" role="button" aria-label="Monitor heart sticker">
+              <rect x="253" y="77" width="4" height="4" fill="#FF91C8" />
+              <rect x="254" y="78" width="2" height="2" fill="#FFF0A5" />
+            </g>
+
+            <!-- NOTEBOOK (Interactive: Password Lock) -->
+            <g id="obj-notebook" class="room-object" data-object="notebook" tabindex="0" role="button" aria-label="Locked notebook">
+              <rect x="266" y="98" width="22" height="12" fill="#4A3242" />
+              <rect x="268" y="100" width="18" height="8" fill="#D6C3FA" />
+              <rect x="268" y="100" width="3" height="8" fill="#FF91C8" />
+              <!-- Tiny Gold Lock -->
+              <rect x="276" y="102" width="5" height="4" fill="#FFF0A5" />
+              <rect x="277" y="101" width="3" height="1" fill="#4A3242" />
+            </g>
+
+            <!-- HIDDEN DRAWER / CHEST (Interactive: Secrets) -->
+            <g id="obj-drawer" class="room-object" data-object="drawer" tabindex="0" role="button" aria-label="Hidden drawer - Secrets">
+              <rect x="260" y="120" width="30" height="28" fill="#4A3242" />
+              <rect x="262" y="122" width="26" height="11" fill="#F5D8E8" />
+              <rect x="272" y="126" width="6" height="3" fill="#FFF0A5" />
+              <rect x="262" y="135" width="26" height="11" fill="#D6C3FA" />
+              <rect x="272" y="139" width="6" height="3" fill="#FFF0A5" />
+            </g>
+
+            <!-- Desk Chair (Foreground detail, non-interactive) -->
+            <g aria-hidden="true">
+              <rect x="230" y="126" width="22" height="20" fill="#4A3242" />
+              <rect x="232" y="128" width="18" height="14" fill="#FF91C8" />
+              <rect x="238" y="146" width="6" height="8" fill="#FFF8F2" />
+              <rect x="232" y="152" width="18" height="3" fill="#4A3242" />
+            </g>
+
+            <!-- 17. ART EASEL (Interactive: Art Gallery) -->
+            <g id="obj-easel" class="room-object" data-object="easel" tabindex="0" role="button" aria-label="Art easel - Art gallery">
+              <!-- Wooden Legs -->
+              <rect x="266" y="136" width="3" height="54" fill="#9E6E49" />
+              <rect x="292" y="136" width="3" height="54" fill="#9E6E49" />
+              <rect x="279" y="130" width="3" height="56" fill="#7D5436" />
+              <!-- Canvas Board -->
+              <rect x="262" y="138" width="36" height="28" fill="#4A3242" />
+              <rect x="264" y="140" width="32" height="24" fill="#FFFFFF" />
+              <!-- Paint Splashes on Canvas -->
+              <rect x="268" y="145" width="8" height="6" fill="#F5D8E8" />
+              <rect x="274" y="148" width="10" height="6" fill="#AEEDE3" />
+              <rect x="282" y="143" width="8" height="8" fill="#FFF0A5" />
+              <rect x="270" y="154" width="12" height="4" fill="#D6C3FA" />
+              <!-- Canvas Tray -->
+              <rect x="260" y="166" width="40" height="4" fill="#C99A72" />
+              <rect x="264" y="164" width="3" height="2" fill="#FF91C8" />
+              <rect x="269" y="164" width="3" height="2" fill="#AEEDE3" />
+            </g>
+
+            <!-- 18. MAILBOX (Interactive: Contact / Instagram) -->
+            <g id="obj-mailbox" class="room-object" data-object="mailbox" tabindex="0" role="button" aria-label="Mailbox - Contact Instagram">
+              <rect x="296" y="68" width="20" height="24" fill="#4A3242" />
+              <rect x="298" y="70" width="16" height="20" fill="#F5D8E8" />
+              <rect x="298" y="70" width="16" height="6" fill="#FF91C8" />
+              <!-- Mail Slot & Cute Envelope -->
+              <rect x="301" y="78" width="10" height="2" fill="#4A3242" />
+              <rect x="302" y="82" width="8" height="5" fill="#FFFFFF" />
+              <!-- Mail Flag -->
+              <rect x="316" y="72" width="2" height="10" fill="#FF91C8" />
+              <rect x="314" y="72" width="4" height="3" fill="#FF91C8" />
+            </g>
+
+            <!-- EASTER EGG #2: Tiny Pixel Frog/Buddy Sticker by Rug Corner -->
+            <g id="egg-rug" class="room-object easter-egg" data-egg="rug" tabindex="0" role="button" aria-label="Hidden pixel buddy by rug">
+              <rect x="220" y="185" width="8" height="6" fill="#73C86B" />
+              <rect x="221" y="184" width="2" height="2" fill="#73C86B" />
+              <rect x="225" y="184" width="2" height="2" fill="#73C86B" />
+              <rect x="221" y="185" width="1" height="1" fill="#4A3242" />
+              <rect x="226" y="185" width="1" height="1" fill="#4A3242" />
+              <rect x="221" y="187" width="2" height="1" fill="#FF91C8" />
+              <rect x="225" y="187" width="2" height="1" fill="#FF91C8" />
+            </g>
+          </svg>
+
+          <!-- Floating Room Lighting Overlay (Driven by Lamp state) -->
+          <div id="room-lighting-overlay" class="room-lighting-overlay" aria-hidden="true"></div>
+
+          <!-- Floating Tap/Hover Label Layer & Feedback Bubbles -->
+          <div id="object-labels-layer" class="object-labels-layer" aria-hidden="true"></div>
+          <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
+          <!-- Hover / Tap Readout Pill-Free Pixel Strip -->
+          <div id="hover-readout" class="hover-readout" aria-live="polite">
+            Tap or click an object to explore El's room
+          </div>
+        </div>
+      </main>
+
+      <!-- Window Manager Container (Desktop Draggable / Tablet Responsive Popups) -->
+      <div id="window-layer" class="window-layer" aria-live="polite"></div>
+
+      <!-- Subtle Pixel Toast for Easter Eggs / Clock / Sky Feedback (No alert boxes!) -->
+      <div id="toast-container" class="toast-container" aria-live="polite"></div>
+    </div>
+
+    <!-- Fullscreen Lightbox for Art / Photography Images -->
+    <div id="media-lightbox" class="media-lightbox is-hidden" role="dialog" aria-modal="true" aria-label="Image viewer">
+      <div class="lightbox-frame pixel-box">
+        <div class="win-titlebar win-pink">
+          <span id="lightbox-title" class="win-title">Image</span>
+          <button id="lightbox-close" type="button" class="win-close-btn" aria-label="Close image viewer">✕</button>
+        </div>
+        <div class="lightbox-body">
+          <img id="lightbox-img" src="" alt="" />
+          <p id="lightbox-caption" class="lightbox-caption"></p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
