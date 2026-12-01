@@ -1,6 +1,6 @@
 {
   "name": "EL'S LITTLE WORLD",
-  "description": "An interactive Minecraft-inspired pastel Y2K bedroom portfolio.",
+  "description": "A little corner of the internet. Explore, discover, and stay awhile.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

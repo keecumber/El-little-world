@@ -1,0 +1,181 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner() {
+      return isVerifiedEmail() && request.auth.token.email == 'keeelisha@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSectionId(sectionId) {
+      return sectionId in [
+        'instagram',
+        'poster',
+        'books',
+        'projects',
+        'artwork',
+        'photos',
+        'music',
+        'comfortZone',
+        'secrets',
+        'writing'
+      ];
+    }
+
+    function isValidListOfMaps(val, maxItems) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || val[0] is map);
+    }
+
+    function isValidPortfolioDoc(sectionId, data) {
+      return data is map
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 1
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time
+        && (
+          (sectionId == 'instagram'
+            && data.keys().hasAll(['username', 'url', 'profileImage', 'updatedAt', 'updatedBy'])
+            && data.keys().hasOnly(['username', 'url', 'profileImage', 'updatedAt', 'updatedBy'])
+            && data.username is string && data.username.size() <= 120
+            && data.url is string && data.url.size() <= 500
+            && data.profileImage is string && data.profileImage.size() <= 700000)
+          ||
+          (sectionId == 'poster'
+            && data.keys().hasAll(['posterImage', 'updatedAt', 'updatedBy'])
+            && data.keys().hasOnly(['posterImage', 'updatedAt', 'updatedBy'])
+            && data.posterImage is string && data.posterImage.size() <= 750000)
+          ||
+          (sectionId == 'books'
+            && data.keys().hasAll(['items', 'updatedAt', 'updatedBy'])
+            && data.keys().hasOnly(['items', 'updatedAt', 'updatedBy'])
+            && isValidListOfMaps(data.items, 100))
+          ||
+          (sectionId == 'projects'
+            && data.keys().hasAll(['items', 'updatedAt', 'updatedBy'])
+            && data.keys().hasOnly(['items', 'updatedAt', 'updatedBy'])
+            && isValidListOfMaps(data.items, 50))
+          ||
+          (sectionId == 'artwork'
+            && data.keys().hasAll(['digital', 'traditional', 'sketches', 'unfinished', 'experiments', 'updatedAt', 'updatedBy'])
+            && data.keys().hasOnly(['digital', 'traditional', 'sketches', 'unfinished', 'experiments', 'updatedAt', 'updatedBy'])
+            && isValidListOfMaps(data.digital, 100)
+            && isValidListOfMaps(data.traditional, 100)
+            && isValidListOfMaps(data.sketches, 100)
+            && isValidListOfMaps(data.unfinished, 100)
+            && isValidListOfMaps(data.experiments, 100))
+          ||
+          (sectionId == 'photos'
+            && data.keys().hasAll(['items', 'updatedAt', 'updatedBy'])
+            && data.keys().hasOnly(['items', 'updatedAt', 'updatedBy'])
+            && isValidListOfMaps(data.items, 120))
+          ||
+          (sectionId == 'music'
+            && data.keys().hasAll(['items', 'updatedAt', 'updatedBy'])
+            && data.keys().hasOnly(['items', 'updatedAt', 'updatedBy'])
+            && isValidListOfMaps(data.items, 50))
+          ||
+          (sectionId == 'comfortZone'
+            && data.keys().hasAll(['items', 'updatedAt', 'updatedBy'])
+            && data.keys().hasOnly(['items', 'updatedAt', 'updatedBy'])
+            && isValidListOfMaps(data.items, 50))
+          ||
+          (sectionId == 'secrets'
+            && data.keys().hasAll(['secretMessages', 'achievements', 'hiddenPages', 'updatedAt', 'updatedBy'])
+            && data.keys().hasOnly(['secretMessages', 'achievements', 'hiddenPages', 'updatedAt', 'updatedBy'])
+            && isValidListOfMaps(data.secretMessages, 100)
+            && isValidListOfMaps(data.achievements, 100)
+            && isValidListOfMaps(data.hiddenPages, 50))
+          ||
+          (sectionId == 'writing'
+            && data.keys().hasAll(['items', 'updatedAt', 'updatedBy'])
+            && data.keys().hasOnly(['items', 'updatedAt', 'updatedBy'])
+            && isValidListOfMaps(data.items, 200))
+        );
+    }
+
+    function isValidOwnerPrivateDoc(docId, data) {
+      return docId == 'drafts'
+        && data is map
+        && data.keys().hasAll(['items', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['items', 'updatedAt', 'updatedBy'])
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 1
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time
+        && isValidListOfMaps(data.items, 200);
+    }
+
+    match /portfolio/{sectionId} {
+      allow get: if isValidId(sectionId) && isValidSectionId(sectionId);
+      allow list: if false;
+
+      allow create: if isOwner()
+        && isValidId(sectionId)
+        && isValidSectionId(sectionId)
+        && isValidPortfolioDoc(sectionId, incoming());
+
+      allow update: if isOwner()
+        && isValidId(sectionId)
+        && isValidSectionId(sectionId)
+        && isValidPortfolioDoc(sectionId, incoming())
+        && (
+          (sectionId == 'instagram' && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'url', 'profileImage', 'updatedAt', 'updatedBy']))
+          || (sectionId == 'poster' && incoming().diff(existing()).affectedKeys().hasOnly(['posterImage', 'updatedAt', 'updatedBy']))
+          || (sectionId in ['books', 'projects', 'photos', 'music', 'comfortZone', 'writing'] && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'updatedAt', 'updatedBy']))
+          || (sectionId == 'artwork' && incoming().diff(existing()).affectedKeys().hasOnly(['digital', 'traditional', 'sketches', 'unfinished', 'experiments', 'updatedAt', 'updatedBy']))
+          || (sectionId == 'secrets' && incoming().diff(existing()).affectedKeys().hasOnly(['secretMessages', 'achievements', 'hiddenPages', 'updatedAt', 'updatedBy']))
+        );
+
+      allow delete: if isOwner()
+        && isValidId(sectionId)
+        && isValidSectionId(sectionId);
+    }
+
+    match /owner_private/{docId} {
+      allow get: if isOwner() && isValidId(docId) && docId == 'drafts';
+      allow list: if false;
+
+      allow create: if isOwner()
+        && isValidId(docId)
+        && isValidOwnerPrivateDoc(docId, incoming());
+
+      allow update: if isOwner()
+        && isValidId(docId)
+        && isValidOwnerPrivateDoc(docId, incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'updatedAt', 'updatedBy']);
+
+      allow delete: if isOwner()
+        && isValidId(docId)
+        && docId == 'drafts';
+    }
+  }
+}

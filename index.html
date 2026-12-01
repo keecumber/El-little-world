@@ -4,18 +4,34 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
     <title>EL'S LITTLE WORLD</title>
-    <meta name="description" content="A cozy Minecraft block-material interactive bedroom portfolio with Jamir the cat." />
+    <meta name="description" content="A little corner of the internet. Explore, discover, and stay awhile." />
     <meta property="og:title" content="EL'S LITTLE WORLD" />
-    <meta property="og:description" content="A cozy Minecraft block-material interactive bedroom portfolio with Jamir the cat." />
+    <meta property="og:description" content="nothing here makes sense. welcome." />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="EL'S LITTLE WORLD" />
+    <meta property="og:image" content="./assets/images/og-preview.jpg" />
+    <meta property="og:image:alt" content="EL'S LITTLE WORLD interactive pixel bedroom preview" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="EL'S LITTLE WORLD" />
+    <meta name="twitter:description" content="A little corner of the internet. Explore, discover, and stay awhile." />
+    <meta name="twitter:image" content="./assets/images/og-preview.jpg" />
+    <meta name="twitter:image:alt" content="EL'S LITTLE WORLD interactive pixel bedroom preview" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "EL'S LITTLE WORLD",
+        "description": "A little corner of the internet. Explore, discover, and stay awhile."
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=Pixelify+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=Noto+Sans:wght@400;600;700&family=Pixelify+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="/src/firebaseBridge.ts"></script>
     <script src="./script.js" defer></script>
   </head>
   <body>
@@ -107,6 +123,15 @@
                     <rect class="mc-door-knob" x="25" y="26" width="3" height="3" fill="#F3EFE8" />
                     <rect x="26" y="27" width="1" height="1" fill="#F5DFF0" />
                   </svg>
+                  <span class="mc-door-sign" aria-hidden="true">
+                    <span class="mc-door-sign-chains">
+                      <span class="mc-sign-chain"></span>
+                      <span class="mc-sign-chain"></span>
+                    </span>
+                    <span class="mc-door-sign-board">
+                      <span class="mc-door-sign-text">no</span>
+                    </span>
+                  </span>
                 </span>
               </button>
             </div>
@@ -154,8 +179,11 @@
           <button id="hud-mute-btn" type="button" class="hud-btn" aria-pressed="false" title="Mute or unmute sound effects">
             Sound: <span id="hud-mute-label">On</span>
           </button>
-          <button id="hud-edit-btn" type="button" class="hud-btn hud-edit-btn" title="Open owner editing panel">
+          <button id="hud-edit-btn" type="button" class="hud-btn hud-edit-btn is-hidden" title="Open owner editing panel">
             EDIT MY ROOM
+          </button>
+          <button id="hud-auth-btn" type="button" class="hud-btn hud-auth-btn" title="Owner sign-in or mode status">
+            Owner
           </button>
         </div>
       </header>
@@ -1160,11 +1188,11 @@
           <!-- Floating Tap/Hover Label Layer & Feedback Bubbles -->
           <div id="object-labels-layer" class="object-labels-layer" aria-hidden="true"></div>
           <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+        </div>
 
-          <!-- Hover / Tap Readout Pixel Strip -->
-          <div id="hover-readout" class="hover-readout" aria-live="polite">
-            Tap or click an object to explore El's room
-          </div>
+        <!-- Hover / Tap Readout Pixel Strip (Positioned outside the room scene so it never covers Jamir or furniture) -->
+        <div id="hover-readout" class="hover-readout" aria-live="polite">
+          Tap or click an object to explore El's room
         </div>
       </main>
 

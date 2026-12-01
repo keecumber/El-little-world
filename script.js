@@ -198,64 +198,130 @@ const STORAGE_KEYS = {
   eggs: "els_little_world_eggs_v1",
   discoveredSecrets: "els_little_world_discovered_secrets_v1",
   unlockedPages: "els_little_world_unlocked_pages_v1",
-  visitedObjects: "els_little_world_visited_objects_v1"
+  visitedObjects: "els_little_world_visited_objects_v1",
+  visitorAchievements: "els_little_world_visitor_achievements_v1"
 };
+
+const KAOMOJI_LIST = [
+  "(╯°□°）╯︵ ┻━┻",
+  "(;ŏ﹏ŏ)",
+  "ԅ( ͒  ͒ )ᕤ",
+  "(=^･ｪ･^=)",
+  "ಠ_ಠ",
+  ":3"
+];
+
+function appendFormattedText(targetEl, text) {
+  if (!targetEl) return;
+  targetEl.textContent = "";
+  const str = String(text ?? "");
+  if (!str) return;
+
+  let cursor = 0;
+  while (cursor < str.length) {
+    let earliestIdx = -1;
+    let matchedToken = "";
+    for (const token of KAOMOJI_LIST) {
+      const idx = str.indexOf(token, cursor);
+      if (idx !== -1 && (earliestIdx === -1 || idx < earliestIdx)) {
+        earliestIdx = idx;
+        matchedToken = token;
+      }
+    }
+    if (earliestIdx === -1) {
+      targetEl.appendChild(document.createTextNode(str.slice(cursor)));
+      break;
+    }
+    if (earliestIdx > cursor) {
+      targetEl.appendChild(document.createTextNode(str.slice(cursor, earliestIdx)));
+    }
+    const span = document.createElement("span");
+    span.className = "kaomoji";
+    span.textContent = matchedToken;
+    targetEl.appendChild(span);
+    cursor = earliestIdx + matchedToken.length;
+  }
+}
+
+function setHoverReadout(text) {
+  const hoverReadout = document.getElementById("hover-readout");
+  if (!hoverReadout) return;
+  appendFormattedText(hoverReadout, text);
+}
 
 function cloneDeep(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-function loadMergedConfig() {
-  const base = cloneDeep(DEFAULT_PORTFOLIO_CONFIG);
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.cms);
-    if (!raw) return base;
-    const saved = JSON.parse(raw);
-    if (!saved || typeof saved !== "object") return base;
+function isOwnerMode() {
+  return Boolean(appState?.isOwner && window.__EL_FIREBASE_BRIDGE__?.isOwner?.());
+}
 
-    if (saved.instagram) base.instagram = { ...base.instagram, ...saved.instagram };
-    if (Array.isArray(saved.projects)) base.projects = saved.projects;
-    if (Array.isArray(saved.books)) base.books = saved.books;
-    if (saved.artwork && typeof saved.artwork === "object") {
-      base.artwork = {
-        digital: Array.isArray(saved.artwork.digital) ? saved.artwork.digital : [],
-        traditional: Array.isArray(saved.artwork.traditional) ? saved.artwork.traditional : [],
-        sketches: Array.isArray(saved.artwork.sketches) ? saved.artwork.sketches : [],
-        unfinished: Array.isArray(saved.artwork.unfinished) ? saved.artwork.unfinished : [],
-        experiments: Array.isArray(saved.artwork.experiments) ? saved.artwork.experiments : []
-      };
+function mergePartialIntoConfig(partial) {
+  const base = cloneDeep(DEFAULT_PORTFOLIO_CONFIG);
+  if (!partial || typeof partial !== "object") return base;
+
+  if (partial.instagram) base.instagram = { ...base.instagram, ...partial.instagram };
+  if (Array.isArray(partial.projects)) base.projects = partial.projects;
+  if (Array.isArray(partial.books)) base.books = partial.books;
+  if (partial.artwork && typeof partial.artwork === "object") {
+    base.artwork = {
+      digital: Array.isArray(partial.artwork.digital) ? partial.artwork.digital : [],
+      traditional: Array.isArray(partial.artwork.traditional) ? partial.artwork.traditional : [],
+      sketches: Array.isArray(partial.artwork.sketches) ? partial.artwork.sketches : [],
+      unfinished: Array.isArray(partial.artwork.unfinished) ? partial.artwork.unfinished : [],
+      experiments: Array.isArray(partial.artwork.experiments) ? partial.artwork.experiments : []
+    };
+  }
+  if (Array.isArray(partial.photos)) base.photos = partial.photos;
+  if (Array.isArray(partial.music)) base.music = partial.music;
+  if (Array.isArray(partial.comfortZone)) base.comfortZone = partial.comfortZone;
+  if (partial.secrets && typeof partial.secrets === "object") {
+    base.secrets = {
+      secretMessages: Array.isArray(partial.secrets.secretMessages) ? partial.secrets.secretMessages : [],
+      achievements: Array.isArray(partial.secrets.achievements) ? partial.secrets.achievements : [],
+      hiddenPages: Array.isArray(partial.secrets.hiddenPages) ? partial.secrets.hiddenPages : []
+    };
+  }
+  if (typeof partial.posterImage === "string") {
+    const trimmedPoster = partial.posterImage.trim();
+    if (!trimmedPoster.includes("levi_ackerman_poster_1796050962942")) {
+      base.posterImage = trimmedPoster;
     }
-    if (Array.isArray(saved.photos)) base.photos = saved.photos;
-    if (Array.isArray(saved.music)) base.music = saved.music;
-    if (Array.isArray(saved.comfortZone)) base.comfortZone = saved.comfortZone;
-    if (saved.secrets && typeof saved.secrets === "object") {
-      base.secrets = {
-        secretMessages: Array.isArray(saved.secrets.secretMessages) ? saved.secrets.secretMessages : [],
-        achievements: Array.isArray(saved.secrets.achievements) ? saved.secrets.achievements : [],
-        hiddenPages: Array.isArray(saved.secrets.hiddenPages) ? saved.secrets.hiddenPages : []
-      };
-    }
-    if (typeof saved.posterImage === "string") {
-      const trimmedPoster = saved.posterImage.trim();
-      if (!trimmedPoster.includes("levi_ackerman_poster_1796050962942")) {
-        base.posterImage = trimmedPoster;
-      }
-    }
-  } catch {
-    // Fallback cleanly to published config
   }
   return base;
 }
 
+function loadMergedConfig() {
+  // Public visitors always start from published defaults until Firestore loads
+  return cloneDeep(DEFAULT_PORTFOLIO_CONFIG);
+}
+
 let PORTFOLIO_CONFIG = loadMergedConfig();
 
-function persistCmsConfig() {
-  try {
-    localStorage.setItem(STORAGE_KEYS.cms, JSON.stringify(PORTFOLIO_CONFIG));
-    appState.hasLocalCmsChanges = true;
-  } catch {
-    showToast("Storage full on this browser! Try smaller images or use ./assets/ paths.");
+function persistCmsConfig(changedSection) {
+  if (!isOwnerMode()) {
+    showToast("Visitor Mode is read-only. Sign in as owner to save changes. ಠ_ಠ");
+    return;
   }
+
+  const sectionId = changedSection || "all";
+  const bridge = window.__EL_FIREBASE_BRIDGE__;
+  if (bridge) {
+    const writePromise = sectionId === "all"
+      ? bridge.saveAllSections(PORTFOLIO_CONFIG, [...appState.ownerDrafts, ...appState.publishedThoughts])
+      : bridge.saveSection(sectionId, PORTFOLIO_CONFIG, appState.publishedThoughts);
+
+    writePromise
+      .then(() => {
+        appState.hasCloudSaved = true;
+      })
+      .catch((err) => {
+        playSfx("error");
+        showToast(err?.message || "Could not save to cloud. Try smaller images or ./assets/ paths. (;ŏ﹏ŏ)");
+      });
+  }
+
   refreshOpenVisitorWindows();
 }
 
@@ -274,6 +340,7 @@ const OBJECT_META = {
   drawer: { label: "Hidden Drawer · Secrets", title: "HIDDEN DRAWER — SECRETS", theme: "win-lavender" },
   mailbox: { label: "Mailbox · Contact", title: "MAILBOX — CONTACT", theme: "win-pink" },
   poster: { label: "Wall Poster Frame · Levi Ackerman", title: "WALL POSTER — LEVI ACKERMAN", theme: "win-mint", isPoster: true },
+  auth: { label: "Owner Access", title: "OWNER ACCESS", theme: "win-lavender" },
   cms: { label: "Edit My Room · Owner Panel", title: "EDIT MY ROOM — OWNER PANEL", theme: "win-pink", isCms: true },
   lamp: { label: "Lamp · Change Lighting" },
   clock: { label: "Wall Clock · Toggle 12h/24h" },
@@ -351,6 +418,9 @@ function saveJsonArray(key, arr) {
 
 const appState = {
   entered: false,
+  isOwner: false,
+  ownerEmail: null,
+  hasCloudSaved: false,
   muted: false,
   use24hClock: false,
   skyIndex: 0,
@@ -358,11 +428,13 @@ const appState = {
   showLabels: false,
   zCounter: 100,
   openWindows: new Map(),
-  hasLocalCmsChanges: Boolean(localStorage.getItem(STORAGE_KEYS.cms)),
+  publishedThoughts: [],
+  ownerDrafts: [],
   foundEggs: loadJsonArray(STORAGE_KEYS.eggs),
   discoveredSecretIds: loadJsonArray(STORAGE_KEYS.discoveredSecrets),
   unlockedPageIds: loadJsonArray(STORAGE_KEYS.unlockedPages),
   visitedObjects: loadJsonArray(STORAGE_KEYS.visitedObjects),
+  visitorUnlockedAchievementIds: loadJsonArray(STORAGE_KEYS.visitorAchievements),
   // Visitor window state
   selectedBookId: null,
   selectedProjectId: null,
@@ -440,8 +512,98 @@ document.addEventListener("DOMContentLoaded", () => {
   setupJamirCat();
   setupAudioEvents();
   setupLightbox();
+  setupFirebaseSync();
   startClock();
 });
+
+function setupFirebaseSync() {
+  const applyLoadedPortfolio = (loaded) => {
+    if (!loaded) return;
+    if (loaded.partialConfig && Object.keys(loaded.partialConfig).length > 0) {
+      PORTFOLIO_CONFIG = mergePartialIntoConfig(loaded.partialConfig);
+      if (!PORTFOLIO_CONFIG.comfortZone.some((z) => z.id === appState.activeComfortId)) {
+        appState.activeComfortId = PORTFOLIO_CONFIG.comfortZone[0]?.id || "";
+      }
+      syncPosterRoomImage();
+    }
+    if (Array.isArray(loaded.publishedWriting)) {
+      appState.publishedThoughts = loaded.publishedWriting;
+    }
+    refreshOpenVisitorWindows();
+    const cmsWin = appState.openWindows.get("cms");
+    if (cmsWin && isOwnerMode()) {
+      renderCmsWindow(cmsWin.querySelector(".win-body"));
+    }
+  };
+
+  const applyAuthState = (detail) => {
+    appState.isOwner = Boolean(detail?.isOwner);
+    appState.ownerEmail = detail?.email || null;
+    syncAuthHud();
+
+    if (!appState.isOwner) {
+      appState.ownerDrafts = [];
+      appState.posterDraftImage = null;
+      appState.editingThoughtId = null;
+      if (appState.openWindows.has("cms")) {
+        closeObjectWindow("cms");
+      }
+    }
+    refreshOpenVisitorWindows();
+    const authWin = appState.openWindows.get("auth");
+    if (authWin) {
+      renderAuthWindow(authWin.querySelector(".win-body"));
+    }
+  };
+
+  window.addEventListener("el-portfolio-loaded", (e) => applyLoadedPortfolio(e.detail));
+  window.addEventListener("el-owner-drafts-loaded", (e) => {
+    appState.ownerDrafts = Array.isArray(e.detail) ? e.detail : [];
+    refreshOpenVisitorWindows();
+    const cmsWin = appState.openWindows.get("cms");
+    if (cmsWin && isOwnerMode() && appState.activeCmsSection === "writing") {
+      renderCmsWindow(cmsWin.querySelector(".win-body"));
+    }
+  });
+  window.addEventListener("el-auth-changed", (e) => applyAuthState(e.detail));
+  window.addEventListener("el-auth-rejected", (e) => {
+    playSfx("error");
+    const email = e.detail?.email || "That account";
+    showToast(`Visitor Mode only — ${email} does not have owner permissions. ಠ_ಠ`);
+  });
+
+  const existingBridge = window.__EL_FIREBASE_BRIDGE__?.getState?.();
+  if (existingBridge) {
+    if (existingBridge.loadedPortfolio) {
+      applyLoadedPortfolio(existingBridge.loadedPortfolio);
+    }
+    if (Array.isArray(existingBridge.loadedDrafts)) {
+      appState.ownerDrafts = existingBridge.loadedDrafts;
+    }
+    if (existingBridge.ready) {
+      applyAuthState({
+        isOwner: existingBridge.isOwner,
+        email: existingBridge.email
+      });
+    }
+  }
+  syncAuthHud();
+}
+
+function syncAuthHud() {
+  const editBtn = document.getElementById("hud-edit-btn");
+  const authBtn = document.getElementById("hud-auth-btn");
+  const owner = isOwnerMode();
+
+  if (editBtn) {
+    editBtn.classList.toggle("is-hidden", !owner);
+  }
+  if (authBtn) {
+    authBtn.classList.toggle("is-owner", owner);
+    authBtn.textContent = owner ? "Owner Mode" : "Owner";
+    authBtn.title = owner ? `Signed in as ${appState.ownerEmail || "owner"}` : "Owner sign-in";
+  }
+}
 
 function setupTitleScreen() {
   const enterBtn = document.getElementById("enter-room-btn");
@@ -485,6 +647,7 @@ function setupTopHud() {
   const labelsBtn = document.getElementById("hud-labels-btn");
   const muteBtn = document.getElementById("hud-mute-btn");
   const editBtn = document.getElementById("hud-edit-btn");
+  const authBtn = document.getElementById("hud-auth-btn");
 
   clockBtn.addEventListener("click", () => toggleClockFormat());
   skyBtn.addEventListener("click", () => cycleSky());
@@ -512,10 +675,15 @@ function setupTopHud() {
       openObjectWindow("cms");
     });
   }
+
+  if (authBtn) {
+    authBtn.addEventListener("click", () => {
+      openObjectWindow("auth");
+    });
+  }
 }
 
 function setupRoomObjects() {
-  const hoverReadout = document.getElementById("hover-readout");
   const objects = document.querySelectorAll(".room-object");
 
   objects.forEach((el) => {
@@ -524,16 +692,16 @@ function setupRoomObjects() {
 
     const showLabel = () => {
       if (objId && OBJECT_META[objId]) {
-        hoverReadout.textContent = OBJECT_META[objId].label;
+        setHoverReadout(OBJECT_META[objId].label);
       } else if (eggId) {
-        hoverReadout.textContent = "Something shiny is tucked here...";
+        setHoverReadout("Something shiny is tucked here...");
       }
     };
 
     el.addEventListener("mouseenter", showLabel);
     el.addEventListener("focus", showLabel);
     el.addEventListener("mouseleave", () => {
-      hoverReadout.textContent = "Tap or click an object to explore El's room";
+      setHoverReadout("Tap or click an object to explore El's room");
     });
 
     const activate = (ev) => {
@@ -606,37 +774,40 @@ function evaluateAutoAchievements() {
   const list = PORTFOLIO_CONFIG.secrets.achievements || [];
   let changed = false;
   list.forEach((ach) => {
-    if (ach.unlocked) return;
+    if (ach.unlocked || appState.visitorUnlockedAchievementIds.includes(ach.id)) return;
     if (ach.unlockCondition === "find_eggs" && appState.foundEggs.length >= 3) {
-      ach.unlocked = true;
+      appState.visitorUnlockedAchievementIds.push(ach.id);
       changed = true;
-      showToast(`Achievement unlocked: ${ach.title}`);
+      showToast(`Achievement unlocked: ${ach.title} (=^･ｪ･^=)`);
     } else if (ach.unlockCondition === "open_notebook" && appState.notebookUnlocked) {
-      ach.unlocked = true;
+      appState.visitorUnlockedAchievementIds.push(ach.id);
       changed = true;
-      showToast(`Achievement unlocked: ${ach.title}`);
+      showToast(`Achievement unlocked: ${ach.title} :3`);
     } else if (ach.unlockCondition === "save_thought" && loadThoughts().length > 0) {
-      ach.unlocked = true;
+      appState.visitorUnlockedAchievementIds.push(ach.id);
       changed = true;
       showToast(`Achievement unlocked: ${ach.title}`);
     } else if (ach.unlockCondition === "visit_main_objects") {
       const mainTen = ["computer", "bookshelf", "notebook", "easel", "camera", "jukebox", "bed", "window", "drawer", "mailbox"];
       if (mainTen.every((id) => appState.visitedObjects.includes(id))) {
-        ach.unlocked = true;
+        appState.visitorUnlockedAchievementIds.push(ach.id);
         changed = true;
-        showToast(`Achievement unlocked: ${ach.title}`);
+        showToast(`Achievement unlocked: ${ach.title} (=^･ｪ･^=)`);
       }
     }
   });
   if (changed) {
-    persistCmsConfig();
+    saveJsonArray(STORAGE_KEYS.visitorAchievements, appState.visitorUnlockedAchievementIds);
+    const drawerWin = appState.openWindows.get("drawer");
+    if (drawerWin && appState.activeSecretTab === "achievements") {
+      renderDrawerWindow(drawerWin.querySelector(".win-body"));
+    }
   }
 }
 
 function handleObjectClick(objId, el, ev) {
-  const hoverReadout = document.getElementById("hover-readout");
   if (OBJECT_META[objId]) {
-    hoverReadout.textContent = OBJECT_META[objId].label;
+    setHoverReadout(OBJECT_META[objId].label);
   }
 
   recordObjectVisit(objId);
@@ -650,12 +821,12 @@ function handleObjectClick(objId, el, ev) {
       return;
     case "plant1":
       triggerAnimation(el, "fx-wiggle");
-      spawnBubble(9, 10, "*leaf wiggle*");
+      spawnCharacterBubble(el, "*leaf wiggle*", "", ":3");
       playSfx("plant");
       return;
     case "plant2":
       triggerAnimation(el, "fx-wiggle");
-      spawnBubble(86, 18, "fresh air!");
+      spawnCharacterBubble(el, "fresh air!");
       playSfx("plant");
       return;
     case "plushie1":
@@ -765,37 +936,104 @@ function triggerAnimation(el, className) {
   el.classList.add(className);
 }
 
-function spawnBubble(leftPercent, topPercent, text, extraClass, subText) {
+function clampAndPlaceBubble(bubble, targetLeftPx, targetTopPx) {
+  const stage = document.getElementById("room-stage");
   const layer = document.getElementById("fx-layer");
-  if (!layer) return;
+  if (!stage || !layer) return;
+
+  bubble.style.left = `${targetLeftPx}px`;
+  bubble.style.top = `${targetTopPx}px`;
+  layer.appendChild(bubble);
+
+  const stageRect = stage.getBoundingClientRect();
+  const bRect = bubble.getBoundingClientRect();
+  if (stageRect.width <= 0 || stageRect.height <= 0) return;
+
+  const halfW = bRect.width / 2;
+  const padX = 8;
+  const minLeft = padX + halfW;
+  const maxLeft = Math.max(minLeft, stageRect.width - padX - halfW);
+  const clampedLeft = Math.min(maxLeft, Math.max(minLeft, targetLeftPx));
+
+  const minTop = bRect.height + 8;
+  const maxTop = Math.max(minTop, stageRect.height - 6);
+  const clampedTop = Math.min(maxTop, Math.max(minTop, targetTopPx));
+
+  bubble.style.left = `${clampedLeft}px`;
+  bubble.style.top = `${clampedTop}px`;
+}
+
+function spawnCharacterBubble(targetEl, text, extraClass, subText) {
+  const stage = document.getElementById("room-stage");
+  const layer = document.getElementById("fx-layer");
+  if (!stage || !layer || !targetEl) return;
+
+  const stageRect = stage.getBoundingClientRect();
+  const targetRect = targetEl.getBoundingClientRect();
+  if (stageRect.width <= 0 || stageRect.height <= 0 || targetRect.width <= 0) return;
+
   const bubble = document.createElement("span");
   bubble.className = extraClass ? `fx-bubble ${extraClass}` : "fx-bubble";
-  bubble.style.left = `${leftPercent}%`;
-  bubble.style.top = `${topPercent}%`;
 
   const mainSpan = document.createElement("span");
   mainSpan.className = "bubble-main";
-  mainSpan.textContent = text;
+  appendFormattedText(mainSpan, text);
   bubble.appendChild(mainSpan);
 
   if (subText) {
     const subSpan = document.createElement("span");
     subSpan.className = "bubble-sub";
-    subSpan.textContent = subText;
+    appendFormattedText(subSpan, subText);
     bubble.appendChild(subSpan);
   }
 
-  layer.appendChild(bubble);
-  setTimeout(() => bubble.remove(), extraClass === "is-chomp" ? 650 : 1650);
+  const centerX = targetRect.left - stageRect.left + targetRect.width / 2;
+  const aboveTop = targetRect.top - stageRect.top - 6;
+  clampAndPlaceBubble(bubble, centerX, aboveTop);
+  setTimeout(() => bubble.remove(), extraClass === "is-chomp" ? 650 : 1700);
+}
+
+function spawnBubble(leftPercent, topPercent, text, extraClass, subText) {
+  const stage = document.getElementById("room-stage");
+  const layer = document.getElementById("fx-layer");
+  if (!stage || !layer) return;
+
+  const stageRect = stage.getBoundingClientRect();
+  const bubble = document.createElement("span");
+  bubble.className = extraClass ? `fx-bubble ${extraClass}` : "fx-bubble";
+
+  const mainSpan = document.createElement("span");
+  mainSpan.className = "bubble-main";
+  appendFormattedText(mainSpan, text);
+  bubble.appendChild(mainSpan);
+
+  if (subText) {
+    const subSpan = document.createElement("span");
+    subSpan.className = "bubble-sub";
+    appendFormattedText(subSpan, subText);
+    bubble.appendChild(subSpan);
+  }
+
+  if (stageRect.width > 0 && stageRect.height > 0) {
+    const px = (leftPercent / 100) * stageRect.width;
+    const py = (topPercent / 100) * stageRect.height;
+    clampAndPlaceBubble(bubble, px, py);
+  } else {
+    bubble.style.left = `${leftPercent}%`;
+    bubble.style.top = `${topPercent}%`;
+    layer.appendChild(bubble);
+  }
+
+  setTimeout(() => bubble.remove(), extraClass === "is-chomp" ? 650 : 1700);
 }
 
 function showToast(text) {
   const container = document.getElementById("toast-container");
   const toast = document.createElement("div");
   toast.className = "pixel-toast";
-  toast.textContent = text;
+  appendFormattedText(toast, text);
   container.appendChild(toast);
-  setTimeout(() => toast.remove(), 2800);
+  setTimeout(() => toast.remove(), 2900);
 }
 
 function syncPosterRoomImage() {
@@ -818,12 +1056,12 @@ function syncPosterRoomImage() {
    MICHAELA — THE TALKING PLUSHIE
    ========================================================================== */
 const MICHAELA_LINES = [
-  { text: "hey fa", sub: "", excited: false },
+  { text: "hey fa", sub: ":3", excited: false },
   { text: "你好!", sub: "hello!", excited: false },
   { text: "哈哈!", sub: "haha!", excited: true },
-  { text: "谢谢!", sub: "thank you!", excited: false },
+  { text: "谢谢!", sub: "thank you! :3", excited: false },
   { text: "再见!", sub: "bye!", excited: false },
-  { text: "你在干嘛?", sub: "what are you doing?", excited: true }
+  { text: "你在干嘛?", sub: "what are you doing? (;ŏ﹏ŏ)", excited: true }
 ];
 
 function setupMichaelaPlushie() {
@@ -868,19 +1106,17 @@ function handleMichaelaClick(el) {
     target.classList.remove("is-excited-shake", "is-speaking-wiggle");
   }, 500);
 
-  spawnBubble(15.6, 42, chosen.text, "is-michaela", chosen.sub);
+  const headTarget = document.getElementById("michaela-head") || target;
+  spawnCharacterBubble(headTarget, chosen.text, "is-michaela", chosen.sub);
   playSfx("michaela");
 
-  const hoverReadout = document.getElementById("hover-readout");
-  if (hoverReadout) {
-    hoverReadout.textContent = chosen.sub ? `Michaela: ${chosen.text} (${chosen.sub})` : `Michaela: ${chosen.text}`;
-  }
+  setHoverReadout(chosen.sub ? `Michaela: ${chosen.text} (${chosen.sub})` : `Michaela: ${chosen.text}`);
 }
 
 /* ==========================================================================
    MARJORIE — THE BITING PLUSHIE
    ========================================================================== */
-const MARJORIE_WORDS = ["bite", "nom.", "again.", "hm."];
+const MARJORIE_WORDS = ["bite", "nom.", "again.", "hm.", "ಠ_ಠ", "ԅ( ͒  ͒ )ᕤ"];
 let marjorieResetTimer = null;
 
 function setupMarjoriePlushie() {
@@ -950,7 +1186,7 @@ function handleMarjorieClick(el, ev) {
   appState.marjorie.lastIndex = idx;
   const action = behaviors[idx];
 
-  const hoverReadout = document.getElementById("hover-readout");
+  const marjorieHead = document.getElementById("marjorie-head") || target;
   const word = MARJORIE_WORDS[Math.floor(Math.random() * MARJORIE_WORDS.length)];
   const showBubble = now - appState.marjorie.lastBubbleAt > 1400;
 
@@ -960,13 +1196,13 @@ function handleMarjorieClick(el, ev) {
     triggerAnimation(target, "is-biting");
     playSfx("marjorie");
 
-    const pos = getStagePercentFromEvent(ev, 20, 77);
-    spawnBubble(pos.left, pos.top, "*CHOMP*", "is-chomp");
+    const pos = getStagePercentFromEvent(ev, 20, 74);
+    spawnBubble(pos.left, Math.max(12, pos.top - 4), "*CHOMP*", "is-chomp");
     if (showBubble) {
       appState.marjorie.lastBubbleAt = now;
-      setTimeout(() => spawnBubble(20, 76, Math.random() < 0.5 ? "bite" : "nom.", "is-marjorie"), 180);
+      setTimeout(() => spawnCharacterBubble(marjorieHead, Math.random() < 0.5 ? "bite ԅ( ͒  ͒ )ᕤ" : "nom.", "is-marjorie"), 180);
     }
-    if (hoverReadout) hoverReadout.textContent = "Marjorie bit your finger!";
+    setHoverReadout("Marjorie bit your finger! ԅ( ͒  ͒ )ᕤ");
 
     marjorieResetTimer = setTimeout(() => {
       setMarjorieMouthOpen(false);
@@ -981,9 +1217,9 @@ function handleMarjorieClick(el, ev) {
     playSfx("marjorie");
     if (showBubble) {
       appState.marjorie.lastBubbleAt = now;
-      spawnBubble(20, 76, word, "is-marjorie");
+      spawnCharacterBubble(marjorieHead, Math.random() < 0.55 ? "ಠ_ಠ" : word, "is-marjorie");
     }
-    if (hoverReadout) hoverReadout.textContent = "Marjorie opens her mouth quietly...";
+    setHoverReadout("Marjorie stares quietly... ಠ_ಠ");
     marjorieResetTimer = setTimeout(resetMarjorieToIdle, 560);
   } else if (action === "aggressive_shake") {
     appState.marjorie.biting = true;
@@ -992,9 +1228,9 @@ function handleMarjorieClick(el, ev) {
     playSfx("marjorie");
     if (showBubble) {
       appState.marjorie.lastBubbleAt = now;
-      spawnBubble(20, 76, Math.random() < 0.5 ? "again." : "bite", "is-marjorie");
+      spawnCharacterBubble(marjorieHead, Math.random() < 0.6 ? "(╯°□°）╯︵ ┻━┻" : "again.", "is-marjorie");
     }
-    if (hoverReadout) hoverReadout.textContent = "Marjorie shakes menacingly!";
+    setHoverReadout("Marjorie shakes menacingly! (╯°□°）╯︵ ┻━┻");
     marjorieResetTimer = setTimeout(resetMarjorieToIdle, 540);
   } else {
     appState.marjorie.biting = true;
@@ -1002,9 +1238,9 @@ function handleMarjorieClick(el, ev) {
     playSfx("plushie");
     if (showBubble) {
       appState.marjorie.lastBubbleAt = now;
-      spawnBubble(20, 76, "hm.", "is-marjorie");
+      spawnCharacterBubble(marjorieHead, Math.random() < 0.5 ? "(;ŏ﹏ŏ)" : "hm.", "is-marjorie");
     }
-    if (hoverReadout) hoverReadout.textContent = "Marjorie wobbles, then sits still.";
+    setHoverReadout("Marjorie wobbles, then sits still. (;ŏ﹏ŏ)");
     marjorieResetTimer = setTimeout(resetMarjorieToIdle, 650);
   }
 }
@@ -1026,8 +1262,9 @@ const JAMIR_DIALOGUE_WORDS = ["67", "gae", "hi"];
 
 const JAMIR_PET_REACTIONS = [
   { text: "Jamir is happy. ♥", cls: "is-cat-heart" },
-  { text: "Jamir purrs~ ♥", cls: "is-cat-heart" },
-  { text: "hi", cls: "is-jamir" },
+  { text: "Jamir purrs~ :3", cls: "is-cat-heart" },
+  { text: "(=^･ｪ･^=)", cls: "is-jamir" },
+  { text: "hi :3", cls: "is-jamir" },
   { text: "67", cls: "is-jamir" },
   { text: "gae", cls: "is-jamir" }
 ];
@@ -1209,7 +1446,7 @@ function showJamirNameBriefly() {
 
 function handleJamirTap(ev) {
   const jamirEl = document.getElementById("obj-jamir");
-  const hoverReadout = document.getElementById("hover-readout");
+  const jamirSprite = document.getElementById("jamir-sprite") || jamirEl;
   if (!jamirEl) return;
 
   showJamirNameBriefly();
@@ -1224,15 +1461,12 @@ function handleJamirTap(ev) {
   appState.jamir.lastReactIndex = idx;
   const action = actions[idx];
 
-  const bubbleLeft = ((appState.jamir.x + 10) / 320) * 100;
-  const bubbleTop = Math.max(8, ((appState.jamir.y - 3) / 200) * 100);
-
   if (action === "walk_away") {
     const candidates = JAMIR_SPOTS.filter((s) => s.id !== appState.jamir.spotId);
     const nextSpot = candidates[Math.floor(Math.random() * candidates.length)];
     if (nextSpot) moveJamirToSpot(nextSpot);
     playSfx("click");
-    if (hoverReadout) hoverReadout.textContent = "Jamir trots over to another spot.";
+    setHoverReadout("Jamir trots over to another spot. (=^･ｪ･^=)");
     return;
   }
 
@@ -1240,7 +1474,7 @@ function handleJamirTap(ev) {
     setJamirPose("stretch");
     wagJamirTail(1400);
     playSfx("cat");
-    if (hoverReadout) hoverReadout.textContent = "Jamir does a big cozy stretch.";
+    setHoverReadout("Jamir does a big cozy stretch. :3");
     if (jamirHappyResetTimer) clearTimeout(jamirHappyResetTimer);
     jamirHappyResetTimer = setTimeout(() => {
       if (!appState.jamir.walking && appState.jamir.pose === "stretch") setJamirPose("sit");
@@ -1252,20 +1486,20 @@ function handleJamirTap(ev) {
     setJamirPose("sit");
     wagJamirTail(1200);
     playSfx("cat");
-    if (hoverReadout) hoverReadout.textContent = "Jamir sits down neatly.";
+    setHoverReadout("Jamir sits down neatly.");
     return;
   }
 
   if (action === "say_hi" || action === "say_67" || action === "say_gae") {
-    const word = action === "say_hi" ? "hi" : action === "say_67" ? "67" : "gae";
+    const word = action === "say_hi" ? "hi :3" : action === "say_67" ? "67" : "gae";
     setJamirPose("look");
     wagJamirTail(1600);
     playSfx("cat");
     if (canSpeak) {
       appState.jamir.lastSpokeAt = now;
-      spawnBubble(bubbleLeft, bubbleTop, word, "is-jamir");
+      spawnCharacterBubble(jamirSprite, word, "is-jamir");
     }
-    if (hoverReadout) hoverReadout.textContent = `Jamir: "${word}"`;
+    setHoverReadout(`Jamir: "${word}"`);
     if (jamirHappyResetTimer) clearTimeout(jamirHappyResetTimer);
     jamirHappyResetTimer = setTimeout(() => {
       if (!appState.jamir.walking && appState.jamir.pose === "look") setJamirPose("sit");
@@ -1279,7 +1513,7 @@ function handleJamirTap(ev) {
 
 function petJamir(source, ev) {
   const jamirEl = document.getElementById("obj-jamir");
-  const hoverReadout = document.getElementById("hover-readout");
+  const jamirSprite = document.getElementById("jamir-sprite") || jamirEl;
   if (!jamirEl) return;
 
   if (jamirWalkTimer) {
@@ -1302,14 +1536,14 @@ function petJamir(source, ev) {
     const reaction = appState.jamir.petCount === 1
       ? JAMIR_PET_REACTIONS[0]
       : JAMIR_PET_REACTIONS[Math.floor(Math.random() * JAMIR_PET_REACTIONS.length)];
-    const bubbleLeft = ((appState.jamir.x + 10) / 320) * 100;
-    const bubbleTop = Math.max(8, ((appState.jamir.y - 3) / 200) * 100);
-    spawnBubble(bubbleLeft, bubbleTop, source === "rub" && Math.random() < 0.4 ? "♥ purr! ♥" : reaction.text, reaction.cls);
+    spawnCharacterBubble(
+      jamirSprite,
+      source === "rub" && Math.random() < 0.4 ? "purr! (=^･ｪ･^=)" : reaction.text,
+      reaction.cls
+    );
   }
 
-  if (hoverReadout) {
-    hoverReadout.textContent = "Jamir is happy.";
-  }
+  setHoverReadout("Jamir is happy. (=^･ｪ･^=)");
 
   if (jamirHappyResetTimer) clearTimeout(jamirHappyResetTimer);
   jamirHappyResetTimer = setTimeout(() => {
@@ -1377,6 +1611,13 @@ function playSfx(type) {
    PASTEL PIXEL POP-UP WINDOW MANAGER
    ========================================================================== */
 function openObjectWindow(objId) {
+  if (objId === "cms" && !isOwnerMode()) {
+    playSfx("error");
+    showToast("Owner sign-in required to edit this room. ಠ_ಠ");
+    openObjectWindow("auth");
+    return;
+  }
+
   const meta = OBJECT_META[objId];
   if (!meta) return;
 
@@ -1527,7 +1768,14 @@ function renderWindowBody(objId, body) {
     case "drawer": renderDrawerWindow(body); break;
     case "mailbox": renderMailboxWindow(body); break;
     case "poster": renderPosterWindow(body); break;
-    case "cms": renderCmsWindow(body); break;
+    case "auth": renderAuthWindow(body); break;
+    case "cms":
+      if (!isOwnerMode()) {
+        closeObjectWindow("cms");
+        return;
+      }
+      renderCmsWindow(body);
+      break;
   }
 }
 
@@ -1759,7 +2007,11 @@ function buildProjectLinksRow(proj) {
     ghBtn.textContent = "GitHub Link Placeholder";
     ghBtn.addEventListener("click", () => {
       playSfx("click");
-      showToast("Set the GitHub link inside EDIT MY ROOM -> Manage Projects");
+      showToast(
+        isOwnerMode()
+          ? "Set the GitHub link inside EDIT MY ROOM -> Manage Projects"
+          : "GitHub repository link coming soon."
+      );
     });
   }
 
@@ -1959,7 +2211,7 @@ function renderNotebookWindow(body) {
       renderNotebookWindow(body);
     } else {
       playSfx("error");
-      errorMsg.textContent = "Nope. Try again.";
+      errorMsg.textContent = "Nope. Try again. ಠ_ಠ";
       appState.notebookPin = "";
       updatePinText();
     }
@@ -2142,7 +2394,9 @@ function setupAudioEvents() {
 
   audio.addEventListener("error", () => {
     appState.isPlaying = false;
-    appState.audioMessage = "Audio file could not be loaded. Check the file path or URL in EDIT MY ROOM.";
+    appState.audioMessage = isOwnerMode()
+      ? "Audio file could not be loaded. Check the file path or URL in EDIT MY ROOM."
+      : "Audio track could not be loaded right now. (;ŏ﹏ŏ)";
     syncJukeboxVisuals();
   });
 }
@@ -2382,7 +2636,9 @@ function selectTrack(artistIdx, trackIdx, autoPlay) {
   } else {
     appState.audio.removeAttribute("src");
     appState.isPlaying = false;
-    appState.audioMessage = "Add an .mp3 file in assets/sounds/ and set its path in EDIT MY ROOM -> Manage Music.";
+    appState.audioMessage = isOwnerMode()
+      ? "Add an .mp3 file in assets/sounds/ and set its path in EDIT MY ROOM -> Manage Music."
+      : "No audio file added for this song yet.";
   }
 
   syncJukeboxVisuals();
@@ -2521,23 +2777,47 @@ function renderBedWindow(body) {
   body.appendChild(panel);
 }
 
-/* 8. WINDOW — THOUGHTS (LOCALSTORAGE JOURNAL + DRAFTS) */
+/* 8. WINDOW — THOUGHTS (PUBLISHED PUBLIC NOTES + OWNER-ONLY PRIVATE DRAFTS) */
 function loadThoughts() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.thoughts);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+  const published = Array.isArray(appState.publishedThoughts)
+    ? appState.publishedThoughts.filter((item) => item && !item.isDraft)
+    : [];
+  if (isOwnerMode()) {
+    const drafts = Array.isArray(appState.ownerDrafts)
+      ? appState.ownerDrafts.map((item) => ({ ...item, isDraft: true }))
+      : [];
+    return [...drafts, ...published];
   }
+  return published;
 }
 
 function saveThoughts(entries) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.thoughts, JSON.stringify(entries));
-  } catch {
-    showToast("Could not save to localStorage on this browser.");
+  if (!isOwnerMode()) {
+    showToast("Visitor Mode is read-only. Sign in as owner to edit writing. ಠ_ಠ");
+    return;
   }
+
+  const list = Array.isArray(entries) ? entries : [];
+  const published = list.filter((e) => e && !e.isDraft);
+  const drafts = list.filter((e) => e && Boolean(e.isDraft));
+  appState.publishedThoughts = published;
+  appState.ownerDrafts = drafts;
+
+  const bridge = window.__EL_FIREBASE_BRIDGE__;
+  if (bridge) {
+    Promise.all([
+      bridge.saveSection("writing", PORTFOLIO_CONFIG, published),
+      bridge.saveDrafts(drafts)
+    ])
+      .then(() => {
+        appState.hasCloudSaved = true;
+      })
+      .catch((err) => {
+        playSfx("error");
+        showToast(err?.message || "Could not save writing to cloud. (;ŏ﹏ŏ)");
+      });
+  }
+
   const cmsWin = appState.openWindows.get("cms");
   if (cmsWin && appState.activeCmsSection === "writing") {
     renderCmsWindow(cmsWin.querySelector(".win-body"));
@@ -2546,122 +2826,130 @@ function saveThoughts(entries) {
 
 function renderThoughtsWindow(body) {
   body.innerHTML = "";
+  const owner = isOwnerMode();
   const entries = loadThoughts();
-  const editingEntry = appState.editingThoughtId
+  const editingEntry = owner && appState.editingThoughtId
     ? entries.find((item) => item.id === appState.editingThoughtId)
     : null;
 
-  const form = document.createElement("form");
-  form.className = "journal-form";
+  if (owner) {
+    const form = document.createElement("form");
+    form.className = "journal-form";
 
-  const fieldRow = document.createElement("div");
-  fieldRow.className = "field-row";
+    const fieldRow = document.createElement("div");
+    fieldRow.className = "field-row";
 
-  const titleInput = document.createElement("input");
-  titleInput.type = "text";
-  titleInput.className = "pixel-input";
-  titleInput.placeholder = "Title";
-  titleInput.value = editingEntry ? editingEntry.title : "";
+    const titleInput = document.createElement("input");
+    titleInput.type = "text";
+    titleInput.className = "pixel-input";
+    titleInput.placeholder = "Title";
+    titleInput.value = editingEntry ? editingEntry.title : "";
 
-  const dateInput = document.createElement("input");
-  dateInput.type = "date";
-  dateInput.className = "pixel-input";
-  dateInput.value = editingEntry ? editingEntry.date : new Date().toISOString().slice(0, 10);
+    const dateInput = document.createElement("input");
+    dateInput.type = "date";
+    dateInput.className = "pixel-input";
+    dateInput.value = editingEntry ? editingEntry.date : new Date().toISOString().slice(0, 10);
 
-  fieldRow.appendChild(titleInput);
-  fieldRow.appendChild(dateInput);
+    fieldRow.appendChild(titleInput);
+    fieldRow.appendChild(dateInput);
 
-  const area = document.createElement("textarea");
-  area.className = "pixel-textarea";
-  area.placeholder = "Write your thoughts here... (saved on this device)";
-  area.value = editingEntry ? editingEntry.body : "";
+    const area = document.createElement("textarea");
+    area.className = "pixel-textarea";
+    area.placeholder = "Write your thoughts here... (published to cloud or saved as private draft)";
+    area.value = editingEntry ? editingEntry.body : "";
 
-  const btnRow = document.createElement("div");
-  btnRow.className = "btn-row";
+    const btnRow = document.createElement("div");
+    btnRow.className = "btn-row";
 
-  const saveBtn = document.createElement("button");
-  saveBtn.type = "submit";
-  saveBtn.className = "pixel-btn primary-btn";
-  saveBtn.textContent = editingEntry ? "Save Changes" : "Save";
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "pixel-btn primary-btn";
+    saveBtn.textContent = editingEntry ? "Save Changes" : "Publish";
 
-  const draftBtn = document.createElement("button");
-  draftBtn.type = "button";
-  draftBtn.className = "pixel-btn secondary-btn";
-  draftBtn.textContent = "Save Draft";
+    const draftBtn = document.createElement("button");
+    draftBtn.type = "button";
+    draftBtn.className = "pixel-btn secondary-btn";
+    draftBtn.textContent = "Save Draft";
 
-  const commitThought = (isDraft) => {
-    const titleVal = titleInput.value.trim();
-    const dateVal = dateInput.value || new Date().toISOString().slice(0, 10);
-    const bodyVal = area.value.trim();
+    const commitThought = (isDraft) => {
+      const titleVal = titleInput.value.trim();
+      const dateVal = dateInput.value || new Date().toISOString().slice(0, 10);
+      const bodyVal = area.value.trim();
 
-    if (!titleVal && !bodyVal) {
-      playSfx("error");
-      showToast("Write a title or thought before saving.");
-      return;
-    }
+      if (!titleVal && !bodyVal) {
+        playSfx("error");
+        showToast("Write a title or thought before saving.");
+        return;
+      }
 
-    const currentList = loadThoughts();
-    if (editingEntry) {
-      const idx = currentList.findIndex((item) => item.id === editingEntry.id);
-      if (idx !== -1) {
-        currentList[idx] = {
-          ...currentList[idx],
+      const currentList = loadThoughts();
+      if (editingEntry) {
+        const idx = currentList.findIndex((item) => item.id === editingEntry.id);
+        if (idx !== -1) {
+          currentList[idx] = {
+            ...currentList[idx],
+            title: titleVal || "Untitled",
+            date: dateVal,
+            body: bodyVal,
+            isDraft
+          };
+        }
+        appState.editingThoughtId = null;
+      } else {
+        currentList.unshift({
+          id: String(Date.now()),
           title: titleVal || "Untitled",
           date: dateVal,
           body: bodyVal,
           isDraft
-        };
+        });
       }
-      appState.editingThoughtId = null;
-    } else {
-      currentList.unshift({
-        id: String(Date.now()),
-        title: titleVal || "Untitled",
-        date: dateVal,
-        body: bodyVal,
-        isDraft
+
+      saveThoughts(currentList);
+      evaluateAutoAchievements();
+      playSfx("open");
+      renderThoughtsWindow(body);
+    };
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      commitThought(false);
+    });
+
+    draftBtn.addEventListener("click", () => {
+      commitThought(true);
+    });
+
+    btnRow.appendChild(saveBtn);
+    btnRow.appendChild(draftBtn);
+
+    if (editingEntry) {
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "pixel-btn";
+      cancelBtn.textContent = "Cancel";
+      cancelBtn.addEventListener("click", () => {
+        appState.editingThoughtId = null;
+        renderThoughtsWindow(body);
       });
+      btnRow.appendChild(cancelBtn);
     }
 
-    saveThoughts(currentList);
-    evaluateAutoAchievements();
-    playSfx("open");
-    renderThoughtsWindow(body);
-  };
-
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    commitThought(false);
-  });
-
-  draftBtn.addEventListener("click", () => {
-    commitThought(true);
-  });
-
-  btnRow.appendChild(saveBtn);
-  btnRow.appendChild(draftBtn);
-
-  if (editingEntry) {
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "pixel-btn";
-    cancelBtn.textContent = "Cancel";
-    cancelBtn.addEventListener("click", () => {
-      appState.editingThoughtId = null;
-      renderThoughtsWindow(body);
-    });
-    btnRow.appendChild(cancelBtn);
+    form.appendChild(fieldRow);
+    form.appendChild(area);
+    form.appendChild(btnRow);
+    body.appendChild(form);
+  } else {
+    const intro = document.createElement("p");
+    intro.className = "win-intro";
+    intro.textContent = "El's window journal & published thoughts.";
+    body.appendChild(intro);
   }
-
-  form.appendChild(fieldRow);
-  form.appendChild(area);
-  form.appendChild(btnRow);
-  body.appendChild(form);
 
   if (entries.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty-gallery-box";
-    empty.textContent = "No saved thoughts yet.";
+    empty.textContent = "No published thoughts yet.";
     body.appendChild(empty);
     return;
   }
@@ -2676,70 +2964,74 @@ function renderThoughtsWindow(body) {
 
     const meta = document.createElement("p");
     meta.className = "meta-line";
-    meta.textContent = entry.isDraft ? `${entry.date} · Draft` : entry.date;
+    meta.textContent = entry.isDraft ? `${entry.date} · Private Draft` : entry.date;
 
     const text = document.createElement("p");
     text.className = "entry-text";
     text.textContent = entry.body;
 
-    const actions = document.createElement("div");
-    actions.className = "btn-row";
-
-    const editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "mini-link-btn yellow";
-    editBtn.textContent = "Edit";
-    editBtn.addEventListener("click", () => {
-      appState.editingThoughtId = entry.id;
-      appState.pendingDeleteId = null;
-      playSfx("click");
-      renderThoughtsWindow(body);
-    });
-
-    actions.appendChild(editBtn);
-
-    if (appState.pendingDeleteId === entry.id) {
-      const confirmBtn = document.createElement("button");
-      confirmBtn.type = "button";
-      confirmBtn.className = "mini-link-btn danger-btn";
-      confirmBtn.textContent = "Confirm Delete";
-      confirmBtn.addEventListener("click", () => {
-        const updated = loadThoughts().filter((item) => item.id !== entry.id);
-        saveThoughts(updated);
-        appState.pendingDeleteId = null;
-        if (appState.editingThoughtId === entry.id) appState.editingThoughtId = null;
-        playSfx("close");
-        renderThoughtsWindow(body);
-      });
-
-      const keepBtn = document.createElement("button");
-      keepBtn.type = "button";
-      keepBtn.className = "mini-link-btn";
-      keepBtn.textContent = "Keep";
-      keepBtn.addEventListener("click", () => {
-        appState.pendingDeleteId = null;
-        renderThoughtsWindow(body);
-      });
-
-      actions.appendChild(confirmBtn);
-      actions.appendChild(keepBtn);
-    } else {
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "mini-link-btn danger-btn";
-      delBtn.textContent = "Delete";
-      delBtn.addEventListener("click", () => {
-        appState.pendingDeleteId = entry.id;
-        playSfx("click");
-        renderThoughtsWindow(body);
-      });
-      actions.appendChild(delBtn);
-    }
-
     card.appendChild(h);
     card.appendChild(meta);
     card.appendChild(text);
-    card.appendChild(actions);
+
+    if (owner) {
+      const actions = document.createElement("div");
+      actions.className = "btn-row";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "mini-link-btn yellow";
+      editBtn.textContent = "Edit";
+      editBtn.addEventListener("click", () => {
+        appState.editingThoughtId = entry.id;
+        appState.pendingDeleteId = null;
+        playSfx("click");
+        renderThoughtsWindow(body);
+      });
+
+      actions.appendChild(editBtn);
+
+      if (appState.pendingDeleteId === entry.id) {
+        const confirmBtn = document.createElement("button");
+        confirmBtn.type = "button";
+        confirmBtn.className = "mini-link-btn danger-btn";
+        confirmBtn.textContent = "Confirm Delete";
+        confirmBtn.addEventListener("click", () => {
+          const updated = loadThoughts().filter((item) => item.id !== entry.id);
+          saveThoughts(updated);
+          appState.pendingDeleteId = null;
+          if (appState.editingThoughtId === entry.id) appState.editingThoughtId = null;
+          playSfx("close");
+          renderThoughtsWindow(body);
+        });
+
+        const keepBtn = document.createElement("button");
+        keepBtn.type = "button";
+        keepBtn.className = "mini-link-btn";
+        keepBtn.textContent = "Keep";
+        keepBtn.addEventListener("click", () => {
+          appState.pendingDeleteId = null;
+          renderThoughtsWindow(body);
+        });
+
+        actions.appendChild(confirmBtn);
+        actions.appendChild(keepBtn);
+      } else {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "mini-link-btn danger-btn";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => {
+          appState.pendingDeleteId = entry.id;
+          playSfx("click");
+          renderThoughtsWindow(body);
+        });
+        actions.appendChild(delBtn);
+      }
+
+      card.appendChild(actions);
+    }
+
     body.appendChild(card);
   });
 }
@@ -2830,7 +3122,7 @@ function renderDrawerWindow(body) {
       return;
     }
     list.forEach((ach) => {
-      const unlocked = Boolean(ach.unlocked);
+      const unlocked = Boolean(ach.unlocked) || appState.visitorUnlockedAchievementIds.includes(ach.id);
       const card = document.createElement("div");
       card.className = `achievement-card ${unlocked ? "" : "is-locked"}`;
 
@@ -2955,7 +3247,7 @@ function renderDrawerWindow(body) {
             renderDrawerWindow(body);
           } else {
             playSfx("error");
-            showToast("Incorrect secret code.");
+            showToast("Incorrect secret code. (;ŏ﹏ŏ)");
           }
         });
         row.appendChild(input);
@@ -3009,7 +3301,11 @@ function renderMailboxWindow(body) {
     link.type = "button";
     link.addEventListener("click", () => {
       playSfx("click");
-      showToast("Change your Instagram username in EDIT MY ROOM -> Manage Instagram");
+      showToast(
+        isOwnerMode()
+          ? "Change your Instagram username in EDIT MY ROOM -> Manage Instagram"
+          : "Instagram link hasn't been set yet."
+      );
     });
   } else {
     link.href = PORTFOLIO_CONFIG.instagram.url;
@@ -3026,9 +3322,10 @@ function renderMailboxWindow(body) {
 /* 11. LEVI ACKERMAN WALL POSTER INSPECTOR */
 function renderPosterWindow(body) {
   body.innerHTML = "";
+  const owner = isOwnerMode();
   const savedPoster = PORTFOLIO_CONFIG.posterImage || "";
-  const previewSrc = appState.posterDraftImage !== null ? appState.posterDraftImage : savedPoster;
-  const hasDraft = appState.posterDraftImage !== null;
+  const hasDraft = owner && appState.posterDraftImage !== null;
+  const previewSrc = hasDraft ? appState.posterDraftImage : savedPoster;
 
   const card = document.createElement("div");
   card.className = "pixel-panel poster-inspect-card";
@@ -3048,7 +3345,9 @@ function renderPosterWindow(body) {
     const s = document.createElement("span");
     s.className = "meta-line";
     s.style.margin = "0";
-    s.textContent = subText || "No poster image uploaded yet. Tap Choose Image below!";
+    s.textContent = subText || (owner
+      ? "No poster image uploaded yet. Tap Upload Poster Image below!"
+      : "No poster image hung on the wall yet.");
     fb.appendChild(t);
     fb.appendChild(s);
     frame.appendChild(fb);
@@ -3072,7 +3371,7 @@ function renderPosterWindow(body) {
       openLightbox(previewSrc, "LEVI ACKERMAN", "humanity's strongest soldier");
     } else {
       playSfx("click");
-      showToast("Choose a Levi Ackerman poster image below first!");
+      showToast(owner ? "Choose a Levi Ackerman poster image below first!" : "The wall frame is currently empty.");
     }
   };
   frame.addEventListener("click", openPosterBigger);
@@ -3098,7 +3397,9 @@ function renderPosterWindow(body) {
     ? "Preview looks good? Tap Save Poster to put it on your bedroom wall."
     : previewSrc
       ? "Aspect ratio preserved so nothing gets cropped. Tap Inspect Closer for full view."
-      : "Upload your own Levi Ackerman picture (JPG, JPEG, PNG, or WEBP) to hang it on the bedroom wall.";
+      : owner
+        ? "Upload a Levi Ackerman picture (JPG, JPEG, PNG, or WEBP) to hang it on the bedroom wall."
+        : "Levi Ackerman wall frame.";
 
   const btnRow = document.createElement("div");
   btnRow.className = "btn-row";
@@ -3113,106 +3414,221 @@ function renderPosterWindow(body) {
     btnRow.appendChild(inspectBtn);
   }
 
-  const uploadInput = document.createElement("input");
-  uploadInput.type = "file";
-  uploadInput.accept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
-  uploadInput.className = "file-pick-input";
+  if (owner) {
+    const uploadInput = document.createElement("input");
+    uploadInput.type = "file";
+    uploadInput.accept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+    uploadInput.className = "file-pick-input";
 
-  const pickBtn = document.createElement("button");
-  pickBtn.type = "button";
-  pickBtn.className = "mini-link-btn";
-  pickBtn.textContent = previewSrc ? "Replace Image" : "Upload Poster Image";
-  pickBtn.addEventListener("click", () => {
-    uploadInput.value = "";
-    uploadInput.click();
-  });
+    const pickBtn = document.createElement("button");
+    pickBtn.type = "button";
+    pickBtn.className = "mini-link-btn";
+    pickBtn.textContent = previewSrc ? "Replace Image" : "Upload Poster Image";
+    pickBtn.addEventListener("click", () => {
+      uploadInput.value = "";
+      uploadInput.click();
+    });
 
-  uploadInput.addEventListener("change", async () => {
-    const file = uploadInput.files?.[0];
-    if (!file) return;
-    if (!isAcceptedImageFile(file)) {
-      playSfx("error");
-      showToast("Please pick a JPG, JPEG, PNG, or WEBP image.");
-      return;
+    uploadInput.addEventListener("change", async () => {
+      const file = uploadInput.files?.[0];
+      if (!file) return;
+      if (!isAcceptedImageFile(file)) {
+        playSfx("error");
+        showToast("Please pick a JPG, JPEG, PNG, or WEBP image.");
+        return;
+      }
+      try {
+        const dataUrl = await processUploadedImageFile(file, 800, 0.78);
+        appState.posterDraftImage = dataUrl;
+        playSfx("open");
+        showToast(`Preview loaded (${file.name}). Tap Save Poster to apply!`);
+        renderPosterWindow(body);
+      } catch (err) {
+        playSfx("error");
+        showToast(err?.message || "Could not read that image file. Try JPG, PNG, or WEBP.");
+      }
+    });
+
+    btnRow.appendChild(uploadInput);
+    btnRow.appendChild(pickBtn);
+
+    if (hasDraft) {
+      const savePosterBtn = document.createElement("button");
+      savePosterBtn.type = "button";
+      savePosterBtn.className = "mini-link-btn yellow";
+      savePosterBtn.textContent = "Save Poster";
+      savePosterBtn.addEventListener("click", () => {
+        PORTFOLIO_CONFIG.posterImage = appState.posterDraftImage;
+        appState.posterDraftImage = null;
+        persistCmsConfig("poster");
+        syncPosterRoomImage();
+        playSfx("unlock");
+        showToast("Levi poster saved onto your bedroom wall!");
+        renderPosterWindow(body);
+      });
+      btnRow.appendChild(savePosterBtn);
+
+      const discardBtn = document.createElement("button");
+      discardBtn.type = "button";
+      discardBtn.className = "mini-link-btn lavender";
+      discardBtn.textContent = "Cancel Preview";
+      discardBtn.addEventListener("click", () => {
+        appState.posterDraftImage = null;
+        playSfx("click");
+        renderPosterWindow(body);
+      });
+      btnRow.appendChild(discardBtn);
+    } else if (savedPoster) {
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "mini-link-btn danger-btn";
+      removeBtn.textContent = "Remove Image";
+      removeBtn.addEventListener("click", () => {
+        PORTFOLIO_CONFIG.posterImage = "";
+        persistCmsConfig("poster");
+        syncPosterRoomImage();
+        playSfx("close");
+        showToast("Poster image removed.");
+        renderPosterWindow(body);
+      });
+      btnRow.appendChild(removeBtn);
     }
-    try {
-      const dataUrl = await processUploadedImageFile(file, 900, 0.84);
-      appState.posterDraftImage = dataUrl;
-      playSfx("open");
-      showToast(`Preview loaded (${file.name}). Tap Save Poster to apply!`);
-      renderPosterWindow(body);
-    } catch (err) {
-      playSfx("error");
-      showToast(err?.message || "Could not read that image file. Try JPG, PNG, or WEBP.");
-    }
-  });
 
-  btnRow.appendChild(uploadInput);
-  btnRow.appendChild(pickBtn);
-
-  if (hasDraft) {
-    const savePosterBtn = document.createElement("button");
-    savePosterBtn.type = "button";
-    savePosterBtn.className = "mini-link-btn yellow";
-    savePosterBtn.textContent = "Save Poster";
-    savePosterBtn.addEventListener("click", () => {
-      PORTFOLIO_CONFIG.posterImage = appState.posterDraftImage;
-      appState.posterDraftImage = null;
-      persistCmsConfig();
-      syncPosterRoomImage();
-      playSfx("unlock");
-      showToast("Levi poster saved onto your bedroom wall!");
-      renderPosterWindow(body);
+    const cmsShortcutBtn = document.createElement("button");
+    cmsShortcutBtn.type = "button";
+    cmsShortcutBtn.className = "mini-link-btn lavender";
+    cmsShortcutBtn.textContent = "Manage Poster in CMS";
+    cmsShortcutBtn.addEventListener("click", () => {
+      appState.activeCmsSection = "poster";
+      openObjectWindow("cms");
     });
-    btnRow.appendChild(savePosterBtn);
-
-    const discardBtn = document.createElement("button");
-    discardBtn.type = "button";
-    discardBtn.className = "mini-link-btn lavender";
-    discardBtn.textContent = "Cancel Preview";
-    discardBtn.addEventListener("click", () => {
-      appState.posterDraftImage = null;
-      playSfx("click");
-      renderPosterWindow(body);
-    });
-    btnRow.appendChild(discardBtn);
-  } else if (savedPoster) {
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "mini-link-btn danger-btn";
-    removeBtn.textContent = "Remove Image";
-    removeBtn.addEventListener("click", () => {
-      PORTFOLIO_CONFIG.posterImage = "";
-      persistCmsConfig();
-      syncPosterRoomImage();
-      playSfx("close");
-      showToast("Poster image removed.");
-      renderPosterWindow(body);
-    });
-    btnRow.appendChild(removeBtn);
+    btnRow.appendChild(cmsShortcutBtn);
   }
-
-  const cmsShortcutBtn = document.createElement("button");
-  cmsShortcutBtn.type = "button";
-  cmsShortcutBtn.className = "mini-link-btn lavender";
-  cmsShortcutBtn.textContent = "Manage Poster in CMS";
-  cmsShortcutBtn.addEventListener("click", () => {
-    appState.activeCmsSection = "poster";
-    openObjectWindow("cms");
-  });
-  btnRow.appendChild(cmsShortcutBtn);
-
-  const storageNote = document.createElement("p");
-  storageNote.className = "cms-note";
-  storageNote.textContent = "Browser uploads save on this tablet/device. For GitHub Pages, upload your image into ./assets/images/ and use EDIT MY ROOM -> Manage Poster -> Download script.js.";
 
   card.appendChild(frame);
   card.appendChild(plaque);
   card.appendChild(quote);
   card.appendChild(flavor);
-  card.appendChild(btnRow);
-  card.appendChild(storageNote);
+  if (btnRow.childElementCount > 0) {
+    card.appendChild(btnRow);
+  }
+
+  if (owner) {
+    const storageNote = document.createElement("p");
+    storageNote.className = "cms-note";
+    storageNote.textContent = "Owner Mode active: saved posters sync live via Firebase for all visitors. You can also manage a ./assets/images/ path or Download script.js inside EDIT MY ROOM.";
+    card.appendChild(storageNote);
+  }
+
   body.appendChild(card);
+}
+
+/* 12. OWNER ACCESS / AUTHENTICATION WINDOW */
+function renderAuthWindow(body) {
+  body.innerHTML = "";
+  const panel = document.createElement("div");
+  panel.className = "pixel-panel";
+
+  const heading = document.createElement("h3");
+  heading.className = "panel-heading";
+
+  const owner = isOwnerMode();
+  if (owner) {
+    heading.textContent = "Owner Mode Active";
+    const info = document.createElement("p");
+    info.textContent = `Signed in as ${appState.ownerEmail || "keeelisha@gmail.com"}. Any changes you save inside EDIT MY ROOM publish live to Firebase for everyone visiting EL'S LITTLE WORLD.`;
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "btn-row";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "pixel-btn primary-btn";
+    editBtn.textContent = "Open EDIT MY ROOM";
+    editBtn.addEventListener("click", () => {
+      openObjectWindow("cms");
+    });
+
+    const reloadBtn = document.createElement("button");
+    reloadBtn.type = "button";
+    reloadBtn.className = "pixel-btn";
+    reloadBtn.textContent = "Reload Published Data";
+    reloadBtn.addEventListener("click", async () => {
+      playSfx("click");
+      await window.__EL_FIREBASE_BRIDGE__?.reloadPortfolio?.();
+      showToast("Reloaded published room data.");
+    });
+
+    const outBtn = document.createElement("button");
+    outBtn.type = "button";
+    outBtn.className = "pixel-btn danger-btn";
+    outBtn.textContent = "Sign Out (Visitor Mode)";
+    outBtn.addEventListener("click", async () => {
+      await window.__EL_FIREBASE_BRIDGE__?.signOutOwner?.();
+      closeObjectWindow("cms");
+      playSfx("close");
+      showToast("Switched back to Visitor Mode.");
+      renderAuthWindow(body);
+    });
+
+    btnRow.appendChild(editBtn);
+    btnRow.appendChild(reloadBtn);
+    btnRow.appendChild(outBtn);
+    panel.appendChild(heading);
+    panel.appendChild(info);
+    panel.appendChild(btnRow);
+  } else {
+    heading.textContent = "Visitor Mode (Read-Only)";
+    const info = document.createElement("p");
+    info.textContent = "Everyone opens EL'S LITTLE WORLD in Visitor Mode. You can explore the whole room, pet Jamir, talk to Michaela & Marjorie, open every window, and hunt for easter eggs. Uploading and editing are locked to the site owner.";
+
+    const note = document.createElement("p");
+    note.className = "meta-line";
+    note.textContent = "Are you El? Sign in with your verified owner Google account to unlock EDIT MY ROOM.";
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "btn-row";
+
+    const signInBtn = document.createElement("button");
+    signInBtn.type = "button";
+    signInBtn.className = "pixel-btn primary-btn";
+    signInBtn.textContent = "Owner Google Sign-In";
+    signInBtn.addEventListener("click", async () => {
+      const bridge = window.__EL_FIREBASE_BRIDGE__;
+      if (!bridge) {
+        playSfx("error");
+        showToast("Authentication is still initializing. Please try again in a moment. (;ŏ﹏ŏ)");
+        return;
+      }
+      signInBtn.disabled = true;
+      signInBtn.textContent = "Signing in...";
+      const res = await bridge.signInOwner();
+      signInBtn.disabled = false;
+      signInBtn.textContent = "Owner Google Sign-In";
+
+      if (res.ok) {
+        playSfx("unlock");
+        showToast("Welcome back, El! Owner Mode unlocked. (=^･ｪ･^=)");
+        renderAuthWindow(body);
+      } else if (res.reason === "not_owner") {
+        playSfx("error");
+        showToast(`Access denied for ${res.email || "that account"}. Visitor Mode only. ಠ_ಠ`);
+      } else if (res.reason === "cancelled") {
+        playSfx("click");
+      } else {
+        playSfx("error");
+        showToast(res.reason || "Sign-in could not be completed. (;ŏ﹏ŏ)");
+      }
+    });
+
+    btnRow.appendChild(signInBtn);
+    panel.appendChild(heading);
+    panel.appendChild(info);
+    panel.appendChild(note);
+    panel.appendChild(btnRow);
+  }
+
+  body.appendChild(panel);
 }
 
 /* ==========================================================================
@@ -3273,7 +3689,7 @@ function isAcceptedImageFile(file) {
   return /\.(jpe?g|png|webp)$/i.test(name);
 }
 
-function processUploadedImageFile(file, maxDim = 900, quality = 0.84) {
+function processUploadedImageFile(file, maxDim = 800, quality = 0.78) {
   return new Promise((resolve, reject) => {
     if (!file) {
       reject(new Error("No file selected."));
@@ -3375,7 +3791,7 @@ function processUploadedImageFile(file, maxDim = 900, quality = 0.84) {
 const compressImageFile = processUploadedImageFile;
 
 function readAndResizeImage(file, callback, onError) {
-  processUploadedImageFile(file, 860, 0.82)
+  processUploadedImageFile(file, 800, 0.78)
     .then((dataUrl) => callback(dataUrl))
     .catch((err) => {
       if (typeof onError === "function") {
@@ -3432,7 +3848,7 @@ function createImageUploader(initialValue, assetFolderHint, onChange) {
 
   const note = document.createElement("p");
   note.className = "cms-note";
-  note.textContent = `Uploaded files preview right away and save on THIS device's browser storage. For GitHub Pages (static hosting), put the image inside ${assetFolderHint} in your repository, enter that path above, and Download script.js.`;
+  note.textContent = `Uploaded images sync live via Firebase when you save. For large collections or GitHub Pages, you can also put files in ${assetFolderHint}, enter the path above, and Download script.js.`;
 
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
@@ -3443,7 +3859,7 @@ function createImageUploader(initialValue, assetFolderHint, onChange) {
       return;
     }
     try {
-      const dataUrl = await processUploadedImageFile(file, 860, 0.82);
+      const dataUrl = await processUploadedImageFile(file, 800, 0.78);
       currentValue = dataUrl;
       previewImg.src = dataUrl;
       previewImg.style.display = "block";
@@ -3496,9 +3912,13 @@ function createImageUploader(initialValue, assetFolderHint, onChange) {
 }
 
 function renderCmsWindow(body) {
+  if (!isOwnerMode()) {
+    body.innerHTML = "";
+    return;
+  }
   body.innerHTML = "";
 
-  // Top Save / Publish / Info Bar
+  // Top Cloud Sync / Publish / Account Bar
   const pubBar = document.createElement("div");
   pubBar.className = "cms-publish-bar";
 
@@ -3506,44 +3926,44 @@ function renderCmsWindow(body) {
   statusText.className = "cms-note";
   statusText.style.color = "var(--ink)";
   statusText.style.fontWeight = "600";
-  statusText.textContent = appState.hasLocalCmsChanges
-    ? "Local edits saved on this device. Download script.js to publish to GitHub."
-    : "Showing published website content.";
+  statusText.textContent = appState.hasCloudSaved
+    ? "Cloud sync active — edits save live for all visitors."
+    : `Owner Mode (${appState.ownerEmail || "keeelisha@gmail.com"}) — edits publish live to visitors.`;
 
   const pubActions = document.createElement("div");
   pubActions.className = "btn-row";
   pubActions.style.marginTop = "0";
 
+  const syncAllBtn = document.createElement("button");
+  syncAllBtn.type = "button";
+  syncAllBtn.className = "mini-link-btn yellow";
+  syncAllBtn.textContent = "Sync All to Cloud";
+  syncAllBtn.addEventListener("click", () => {
+    persistCmsConfig("all");
+    playSfx("open");
+    showToast("Syncing all sections to cloud...");
+  });
+
   const dlBtn = document.createElement("button");
   dlBtn.type = "button";
-  dlBtn.className = "mini-link-btn yellow";
+  dlBtn.className = "mini-link-btn";
   dlBtn.textContent = "Download script.js";
   dlBtn.addEventListener("click", () => exportUpdatedScript(body));
 
-  const resetBtn = document.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.className = "mini-link-btn danger-btn";
-  resetBtn.textContent = appState.cmsConfirmKey === "reset-all" ? "Tap Again to Reset" : "Reset Local Edits";
-  resetBtn.addEventListener("click", () => {
-    if (appState.cmsConfirmKey !== "reset-all") {
-      appState.cmsConfirmKey = "reset-all";
-      renderCmsWindow(body);
-      return;
-    }
-    localStorage.removeItem(STORAGE_KEYS.cms);
-    PORTFOLIO_CONFIG = loadMergedConfig();
-    appState.hasLocalCmsChanges = false;
-    appState.cmsConfirmKey = null;
-    appState.posterDraftImage = null;
-    syncPosterRoomImage();
-    refreshOpenVisitorWindows();
+  const signOutBtn = document.createElement("button");
+  signOutBtn.type = "button";
+  signOutBtn.className = "mini-link-btn danger-btn";
+  signOutBtn.textContent = "Sign Out";
+  signOutBtn.addEventListener("click", async () => {
+    await window.__EL_FIREBASE_BRIDGE__?.signOutOwner?.();
+    closeObjectWindow("cms");
     playSfx("close");
-    showToast("Reset to published script.js content.");
-    renderCmsWindow(body);
+    showToast("Signed out of Owner Mode.");
   });
 
+  pubActions.appendChild(syncAllBtn);
   pubActions.appendChild(dlBtn);
-  pubActions.appendChild(resetBtn);
+  pubActions.appendChild(signOutBtn);
   pubBar.appendChild(statusText);
   pubBar.appendChild(pubActions);
   body.appendChild(pubBar);
@@ -3664,7 +4084,7 @@ function renderCmsPoster(container) {
       return;
     }
     try {
-      const dataUrl = await processUploadedImageFile(file, 900, 0.84);
+      const dataUrl = await processUploadedImageFile(file, 800, 0.78);
       appState.posterDraftImage = dataUrl;
       playSfx("open");
       showToast(`Preview ready (${file.name}). Tap Save Poster to update the room!`);
@@ -3686,7 +4106,7 @@ function renderCmsPoster(container) {
     saveBtn.addEventListener("click", () => {
       PORTFOLIO_CONFIG.posterImage = appState.posterDraftImage || "";
       appState.posterDraftImage = null;
-      persistCmsConfig();
+      persistCmsConfig("poster");
       syncPosterRoomImage();
       playSfx("unlock");
       showToast("Wall poster saved and updated in the room!");
@@ -3714,7 +4134,7 @@ function renderCmsPoster(container) {
     removeBtn.addEventListener("click", () => {
       appState.posterDraftImage = null;
       PORTFOLIO_CONFIG.posterImage = "";
-      persistCmsConfig();
+      persistCmsConfig("poster");
       syncPosterRoomImage();
       playSfx("close");
       showToast("Poster image removed (showing clean frame placeholder).");
@@ -3761,7 +4181,7 @@ function renderCmsPoster(container) {
     e.preventDefault();
     PORTFOLIO_CONFIG.posterImage = pathInput.value.trim();
     appState.posterDraftImage = null;
-    persistCmsConfig();
+    persistCmsConfig("poster");
     syncPosterRoomImage();
     playSfx("unlock");
     showToast(PORTFOLIO_CONFIG.posterImage ? "Poster path saved!" : "Poster cleared.");
@@ -3774,7 +4194,7 @@ function renderCmsPoster(container) {
   infoBox.className = "cms-banner";
   infoBox.style.marginTop = "12px";
   infoBox.style.marginBottom = "0";
-  infoBox.textContent = "Static Website Note: Uploading an image from your Android tablet stores it in this browser's localStorage so you can preview and keep it on this device. To publish your Levi poster for everyone on GitHub Pages, upload the image to ./assets/images/ in your GitHub repo, save the path (or Download script.js above), and replace script.js on GitHub.";
+  infoBox.textContent = "Owner Mode Note: Uploaded poster images publish live via Firebase for everyone visiting your site. You can also place an image in ./assets/images/, save its path, or Download script.js above for static GitHub Pages backups.";
   panel.appendChild(infoBox);
 
   container.appendChild(panel);
@@ -3932,7 +4352,7 @@ function renderCmsBooks(container) {
     } else {
       PORTFOLIO_CONFIG.books.push(payload);
     }
-    persistCmsConfig();
+    persistCmsConfig("books");
     playSfx("open");
     showToast("Bookshelf updated!");
     renderCmsWindow(container.closest(".win-body"));
@@ -3991,7 +4411,7 @@ function renderCmsBooks(container) {
       PORTFOLIO_CONFIG.books = PORTFOLIO_CONFIG.books.filter((b) => b.id !== book.id);
       if (appState.cmsEditingBookId === book.id) appState.cmsEditingBookId = null;
       appState.cmsConfirmKey = null;
-      persistCmsConfig();
+      persistCmsConfig("books");
       playSfx("close");
       renderCmsWindow(container.closest(".win-body"));
     });
@@ -4160,7 +4580,7 @@ function renderCmsProjects(container) {
       PORTFOLIO_CONFIG.projects.push(payload);
     }
     delete appState.cmsDraftMedia[draftKey];
-    persistCmsConfig();
+    persistCmsConfig("projects");
     playSfx("open");
     showToast("Projects updated!");
     renderCmsWindow(container.closest(".win-body"));
@@ -4210,7 +4630,7 @@ function renderCmsProjects(container) {
       }
       PORTFOLIO_CONFIG.projects = PORTFOLIO_CONFIG.projects.filter((p) => p.id !== proj.id);
       appState.cmsConfirmKey = null;
-      persistCmsConfig();
+      persistCmsConfig("projects");
       playSfx("close");
       renderCmsWindow(container.closest(".win-body"));
     });
@@ -4292,7 +4712,7 @@ function renderCmsPhotography(container) {
     } else {
       PORTFOLIO_CONFIG.photos.unshift(payload);
     }
-    persistCmsConfig();
+    persistCmsConfig("photos");
     playSfx("open");
     showToast("Photography gallery updated!");
     renderCmsWindow(container.closest(".win-body"));
@@ -4338,7 +4758,7 @@ function renderCmsPhotography(container) {
     delBtn.textContent = "Delete";
     delBtn.addEventListener("click", () => {
       PORTFOLIO_CONFIG.photos = PORTFOLIO_CONFIG.photos.filter((p) => p.id !== photo.id);
-      persistCmsConfig();
+      persistCmsConfig("photos");
       playSfx("close");
       renderCmsWindow(container.closest(".win-body"));
     });
@@ -4447,7 +4867,7 @@ function renderCmsArt(container) {
     }
     PORTFOLIO_CONFIG.artwork[targetCat].unshift(payload);
 
-    persistCmsConfig();
+    persistCmsConfig("artwork");
     playSfx("open");
     showToast("Art Gallery updated!");
     renderCmsWindow(container.closest(".win-body"));
@@ -4495,7 +4915,7 @@ function renderCmsArt(container) {
       delBtn.textContent = "Delete";
       delBtn.addEventListener("click", () => {
         PORTFOLIO_CONFIG.artwork[cat.key] = PORTFOLIO_CONFIG.artwork[cat.key].filter((a) => a.id !== item.id);
-        persistCmsConfig();
+        persistCmsConfig("artwork");
         playSfx("close");
         renderCmsWindow(container.closest(".win-body"));
       });
@@ -4543,7 +4963,7 @@ function renderCmsMusic(container) {
       tracks: []
     });
     appState.cmsEditingArtistIdx = PORTFOLIO_CONFIG.music.length - 1;
-    persistCmsConfig();
+    persistCmsConfig("music");
     playSfx("open");
     renderCmsWindow(container.closest(".win-body"));
   });
@@ -4605,7 +5025,7 @@ function renderCmsMusic(container) {
   delArtistBtn.addEventListener("click", () => {
     PORTFOLIO_CONFIG.music.splice(appState.cmsEditingArtistIdx, 1);
     appState.cmsEditingArtistIdx = 0;
-    persistCmsConfig();
+    persistCmsConfig("music");
     playSfx("close");
     renderCmsWindow(container.closest(".win-body"));
   });
@@ -4620,7 +5040,7 @@ function renderCmsMusic(container) {
     artist.albums = albumsIn.value.split(",").map((s) => s.trim()).filter(Boolean);
     artist.playlistUrl = plUrlIn.value.trim();
     artist.notes = notesIn.value.trim();
-    persistCmsConfig();
+    persistCmsConfig("music");
     playSfx("open");
     showToast(`Saved ${artist.artistName}!`);
     renderCmsWindow(container.closest(".win-body"));
@@ -4688,7 +5108,7 @@ function renderCmsMusic(container) {
     } else {
       artist.tracks.push(trackObj);
     }
-    persistCmsConfig();
+    persistCmsConfig("music");
     playSfx("open");
     renderCmsWindow(container.closest(".win-body"));
   });
@@ -4721,7 +5141,7 @@ function renderCmsMusic(container) {
     del.addEventListener("click", () => {
       artist.tracks.splice(idx, 1);
       appState.cmsEditingTrackIdx = null;
-      persistCmsConfig();
+      persistCmsConfig("music");
       playSfx("close");
       renderCmsWindow(container.closest(".win-body"));
     });
@@ -4804,7 +5224,7 @@ function renderCmsSecretMessages(container) {
     } else {
       list.push(obj);
     }
-    persistCmsConfig();
+    persistCmsConfig("secrets");
     playSfx("open");
     renderCmsWindow(container.closest(".win-body"));
   });
@@ -4845,7 +5265,7 @@ function renderCmsSecretMessages(container) {
     del.textContent = "Delete";
     del.addEventListener("click", () => {
       PORTFOLIO_CONFIG.secrets.secretMessages = list.filter((x) => x.id !== item.id);
-      persistCmsConfig();
+      persistCmsConfig("secrets");
       playSfx("close");
       renderCmsWindow(container.closest(".win-body"));
     });
@@ -4951,7 +5371,7 @@ function renderCmsAchievements(container) {
     } else {
       list.push(obj);
     }
-    persistCmsConfig();
+    persistCmsConfig("secrets");
     evaluateAutoAchievements();
     playSfx("open");
     renderCmsWindow(container.closest(".win-body"));
@@ -4985,7 +5405,7 @@ function renderCmsAchievements(container) {
     toggleBtn.textContent = ach.unlocked ? "Lock" : "Unlock";
     toggleBtn.addEventListener("click", () => {
       ach.unlocked = !ach.unlocked;
-      persistCmsConfig();
+      persistCmsConfig("secrets");
       renderCmsWindow(container.closest(".win-body"));
     });
 
@@ -5004,7 +5424,7 @@ function renderCmsAchievements(container) {
     delBtn.textContent = "Delete";
     delBtn.addEventListener("click", () => {
       PORTFOLIO_CONFIG.secrets.achievements = list.filter((a) => a.id !== ach.id);
-      persistCmsConfig();
+      persistCmsConfig("secrets");
       playSfx("close");
       renderCmsWindow(container.closest(".win-body"));
     });
@@ -5091,7 +5511,7 @@ function renderCmsHiddenPages(container) {
     } else {
       list.push(obj);
     }
-    persistCmsConfig();
+    persistCmsConfig("secrets");
     playSfx("open");
     renderCmsWindow(container.closest(".win-body"));
   });
@@ -5131,7 +5551,7 @@ function renderCmsHiddenPages(container) {
     delBtn.textContent = "Delete";
     delBtn.addEventListener("click", () => {
       PORTFOLIO_CONFIG.secrets.hiddenPages = list.filter((p) => p.id !== page.id);
-      persistCmsConfig();
+      persistCmsConfig("secrets");
       playSfx("close");
       renderCmsWindow(container.closest(".win-body"));
     });
@@ -5188,7 +5608,7 @@ function renderCmsInstagram(container) {
       url: urlIn.value.trim() || `https://instagram.com/${handle.slice(1)}`,
       profileImage: profImg
     };
-    persistCmsConfig();
+    persistCmsConfig("instagram");
     playSfx("open");
     showToast("Mailbox Instagram updated!");
     renderCmsWindow(container.closest(".win-body"));
@@ -5217,7 +5637,7 @@ function renderCmsWriting(container) {
   form.className = "cms-form-grid";
   const titleIn = createTextInput(editing?.title, "Entry title");
   const dateIn = createTextInput(editing?.date || new Date().toISOString().slice(0, 10), "", "date");
-  const bodyIn = createTextArea(editing?.body, "Write here... (stored on this device)");
+  const bodyIn = createTextArea(editing?.body, "Write here... (published to cloud or saved as private draft)");
 
   form.appendChild(createLabeledField("Title", titleIn));
   form.appendChild(createLabeledField("Date", dateIn));
@@ -5414,7 +5834,7 @@ function renderCmsComfortZone(container) {
     } else {
       zones.push(obj);
     }
-    persistCmsConfig();
+    persistCmsConfig("comfortZone");
     playSfx("open");
     showToast("Comfort Zone updated!");
     renderCmsWindow(container.closest(".win-body"));
@@ -5450,7 +5870,7 @@ function renderCmsComfortZone(container) {
     delBtn.addEventListener("click", () => {
       PORTFOLIO_CONFIG.comfortZone = zones.filter((item) => item.id !== z.id);
       if (appState.cmsEditingComfortId === z.id) appState.cmsEditingComfortId = null;
-      persistCmsConfig();
+      persistCmsConfig("comfortZone");
       playSfx("close");
       renderCmsWindow(container.closest(".win-body"));
     });

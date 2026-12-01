@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "PortfolioInstagram": {
+      "title": "PortfolioInstagram",
+      "description": "Public Instagram contact configuration displayed in the mailbox.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "profileImage": {
+          "type": "string",
+          "maxLength": 700000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["username", "url", "profileImage", "updatedAt", "updatedBy"]
+    },
+    "PortfolioPoster": {
+      "title": "PortfolioPoster",
+      "description": "Published wall poster image for the bedroom poster frame.",
+      "type": "object",
+      "properties": {
+        "posterImage": {
+          "type": "string",
+          "maxLength": 750000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["posterImage", "updatedAt", "updatedBy"]
+    },
+    "PortfolioListSection": {
+      "title": "PortfolioListSection",
+      "description": "Published list-based portfolio section (books, projects, photos, music, comfortZone, or writing).",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["items", "updatedAt", "updatedBy"]
+    },
+    "PortfolioArtwork": {
+      "title": "PortfolioArtwork",
+      "description": "Published artwork categories for the art easel gallery.",
+      "type": "object",
+      "properties": {
+        "digital": {
+          "type": "array"
+        },
+        "traditional": {
+          "type": "array"
+        },
+        "sketches": {
+          "type": "array"
+        },
+        "unfinished": {
+          "type": "array"
+        },
+        "experiments": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["digital", "traditional", "sketches", "unfinished", "experiments", "updatedAt", "updatedBy"]
+    },
+    "PortfolioSecrets": {
+      "title": "PortfolioSecrets",
+      "description": "Published secret messages, achievements, and hidden pages for the hidden drawer.",
+      "type": "object",
+      "properties": {
+        "secretMessages": {
+          "type": "array"
+        },
+        "achievements": {
+          "type": "array"
+        },
+        "hiddenPages": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["secretMessages", "achievements", "hiddenPages", "updatedAt", "updatedBy"]
+    }
+  },
+  "firestore": {
+    "/portfolio/{sectionId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioListSection"
+      },
+      "description": "Publicly readable, owner-only writable portfolio section documents (instagram, poster, books, projects, artwork, photos, music, comfortZone, secrets, writing)."
+    },
+    "/owner_private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioListSection"
+      },
+      "description": "Strictly owner-only private drafts and unpublished writing notes."
+    }
+  }
+}
