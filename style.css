@@ -589,17 +589,17 @@ select {
   inset: 0;
   display: flex;
   flex-direction: column;
-  /* Cozy Soft Slate-Blue Terracotta Backdrop */
-  background-color: var(--mc-terracotta-deep);
+  /* Warm nostalgic retro umber backdrop */
+  background-color: #211c18;
   background-image:
     repeating-linear-gradient(
       90deg,
-      rgba(136, 164, 191, 0.12) 0 24px,
+      rgba(200, 183, 158, 0.04) 0 24px,
       transparent 24px 48px
     ),
     repeating-linear-gradient(
       0deg,
-      rgba(30, 36, 40, 0.16) 0 2px,
+      rgba(18, 14, 11, 0.28) 0 2px,
       transparent 2px 24px
     );
   opacity: 0;
@@ -620,9 +620,9 @@ select {
   gap: 12px;
   min-height: 54px;
   padding: 8px 16px;
-  background: #4F6B86;
-  border-bottom: 4px solid var(--mc-obsidian);
-  box-shadow: inset 0 -3px 0 #3C536A;
+  background: #3a3129;
+  border-bottom: 4px solid #181310;
+  box-shadow: inset 0 -3px 0 #2b231d;
   z-index: 20;
 }
 
@@ -727,36 +727,114 @@ select {
   width: min(100%, calc((100dvh - 156px) * 1.6));
   max-width: 1120px;
   aspect-ratio: 16 / 10;
-  border: 4px solid var(--mc-quartz);
-  background: var(--mc-obsidian);
+  border: 4px solid #c8b79e;
+  background: #1a1613;
   box-shadow:
-    0 10px 0 var(--mc-obsidian),
-    0 0 0 4px var(--mc-obsidian);
+    0 10px 0 #14100e,
+    0 0 0 4px #14100e;
   overflow: hidden;
 }
 
-.room-svg {
+.room-3d-mount {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.retro-3d-canvas {
   display: block;
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: grab;
+  touch-action: none;
 }
 
-/* Lighting overlay controlled by clicking the Pearlescent Froglight Lamp */
+.retro-3d-canvas:active {
+  cursor: grabbing;
+}
+
+.room-3d-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: #1f1a16;
+  z-index: 12;
+}
+
+.fallback-card {
+  max-width: 360px;
+  padding: 20px;
+  text-align: center;
+  background: #3a3129;
+  color: #e6dac4;
+}
+
+.fallback-card h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-pixel);
+  font-size: 1.15rem;
+}
+
+.fallback-card p {
+  margin: 0 0 14px;
+  font-size: 0.94rem;
+  color: #cfc1aa;
+}
+
+.walk-dpad {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 14;
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(2, 44px);
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.dpad-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #3a3129;
+  color: #e6dac4;
+  border: 2px solid #c8b79e;
+  font-family: var(--font-pixel);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #14100e;
+  touch-action: none;
+}
+
+.dpad-btn:active,
+.dpad-btn.is-pressed {
+  background: #5c6b42;
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #14100e;
+}
+
+.dpad-up { grid-column: 2; grid-row: 1; }
+.dpad-left { grid-column: 1; grid-row: 2; }
+.dpad-down { grid-column: 2; grid-row: 2; }
+.dpad-right { grid-column: 3; grid-row: 2; }
+
+/* Real 3D scene handles lamp & sky lighting directly */
 .room-lighting-overlay {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  transition: background-color 0.35s ease, opacity 0.35s ease;
   background-color: transparent;
-}
-
-.room-stage-wrap[data-lighting="warm"] .room-lighting-overlay {
-  background-color: rgba(213, 178, 218, 0.12);
-}
-
-.room-stage-wrap[data-lighting="night"] .room-lighting-overlay {
-  background-color: rgba(23, 32, 46, 0.36);
 }
 
 /* Interactive Objects in the SVG */

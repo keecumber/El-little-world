@@ -630,11 +630,15 @@ function setupTitleScreen() {
 
       requestAnimationFrame(() => {
         roomApp.classList.add("is-entered");
+        window.__EL_RETRO_3D__?.resize?.();
+        window.__EL_RETRO_3D__?.syncLabels?.();
       });
 
       setTimeout(() => {
         titleScreen.classList.add("is-hidden");
         appState.entered = true;
+        window.__EL_RETRO_3D__?.resize?.();
+        window.__EL_RETRO_3D__?.syncLabels?.();
       }, 420);
     }, 520);
   });
@@ -644,19 +648,81 @@ function setupTopHud() {
   const clockBtn = document.getElementById("hud-clock-btn");
   const skyBtn = document.getElementById("hud-sky-btn");
   const lampBtn = document.getElementById("hud-lamp-btn");
+  const walkBtn = document.getElementById("hud-walk-btn");
+  const walkLabel = document.getElementById("hud-walk-label");
+  const resetCamBtn = document.getElementById("hud-reset-cam-btn");
   const labelsBtn = document.getElementById("hud-labels-btn");
   const muteBtn = document.getElementById("hud-mute-btn");
   const editBtn = document.getElementById("hud-edit-btn");
   const authBtn = document.getElementById("hud-auth-btn");
+  const walkDpad = document.getElementById("walk-dpad");
+  const fallbackRetry = document.getElementById("room-fallback-retry");
 
   clockBtn.addEventListener("click", () => toggleClockFormat());
   skyBtn.addEventListener("click", () => cycleSky());
   lampBtn.addEventListener("click", () => cycleLighting());
 
+  const syncWalkUi = (walking) => {
+    if (walkBtn) walkBtn.setAttribute("aria-pressed", String(walking));
+    if (walkLabel) walkLabel.textContent = walking ? "On" : "Off";
+    if (walkDpad) walkDpad.classList.toggle("is-hidden", !walking);
+  };
+
+  if (walkBtn) {
+    walkBtn.addEventListener("click", () => {
+      const next = !window.__EL_RETRO_3D__?.isWalkMode?.();
+      window.__EL_RETRO_3D__?.setWalkMode?.(next);
+      syncWalkUi(next);
+      playSfx("click");
+      setHoverReadout(
+        next
+          ? "Walk Mode: Use WASD / Arrows or the D-pad to walk around."
+          : "Orbit Mode: Drag to look around · Tap any object to explore."
+      );
+    });
+  }
+
+  if (resetCamBtn) {
+    resetCamBtn.addEventListener("click", () => {
+      window.__EL_RETRO_3D__?.resetCamera?.();
+      playSfx("click");
+    });
+  }
+
+  if (walkDpad) {
+    const buttons = walkDpad.querySelectorAll(".dpad-btn");
+    const stopMove = () => window.__EL_RETRO_3D__?.setDpadInput?.(0, 0);
+    buttons.forEach((btn) => {
+      const dx = Number(btn.getAttribute("data-dx") || 0);
+      const dz = Number(btn.getAttribute("data-dz") || 0);
+      const start = (e) => {
+        e.preventDefault();
+        btn.classList.add("is-pressed");
+        window.__EL_RETRO_3D__?.setDpadInput?.(dx, dz);
+      };
+      const end = () => {
+        btn.classList.remove("is-pressed");
+        stopMove();
+      };
+      btn.addEventListener("pointerdown", start);
+      btn.addEventListener("pointerup", end);
+      btn.addEventListener("pointerleave", end);
+      btn.addEventListener("pointercancel", end);
+    });
+  }
+
+  if (fallbackRetry) {
+    fallbackRetry.addEventListener("click", () => {
+      mountRetro3DBedroom();
+      window.__EL_RETRO_3D__?.resize?.();
+    });
+  }
+
   labelsBtn.addEventListener("click", () => {
     appState.showLabels = !appState.showLabels;
     labelsBtn.setAttribute("aria-pressed", String(appState.showLabels));
     document.getElementById("room-stage").classList.toggle("show-labels", appState.showLabels);
+    window.__EL_RETRO_3D__?.syncLabels?.();
     playSfx("click");
   });
 
@@ -683,48 +749,47 @@ function setupTopHud() {
   }
 }
 
-function setupRoomObjects() {
-  const objects = document.querySelectorAll(".room-object");
-
-  objects.forEach((el) => {
-    const objId = el.getAttribute("data-object");
-    const eggId = el.getAttribute("data-egg");
-
-    const showLabel = () => {
-      if (objId && OBJECT_META[objId]) {
-        setHoverReadout(OBJECT_META[objId].label);
-      } else if (eggId) {
+function mountRetro3DBedroom() {
+  if (!window.__MOUNT_EL_RETRO_3D__) return false;
+  const ok = window.__MOUNT_EL_RETRO_3D__({
+    onInteract: (id, kind, clientX, clientY) => {
+      const syntheticEv = { clientX, clientY };
+      if (kind === "egg") {
+        handleEasterEgg(id, id);
+      } else {
+        handleObjectClick(id, id, syntheticEv);
+      }
+    },
+    onHoverChange: (id, kind) => {
+      if (id && OBJECT_META[id]) {
+        setHoverReadout(OBJECT_META[id].label);
+      } else if (id && kind === "egg") {
         setHoverReadout("Something shiny is tucked here...");
+      } else {
+        setHoverReadout("Drag to orbit · Pinch/scroll to zoom · Tap any object to explore El's room");
       }
-    };
-
-    el.addEventListener("mouseenter", showLabel);
-    el.addEventListener("focus", showLabel);
-    el.addEventListener("mouseleave", () => {
-      setHoverReadout("Tap or click an object to explore El's room");
-    });
-
-    const activate = (ev) => {
-      if (eggId) {
-        handleEasterEgg(eggId, el);
-        return;
-      }
-      if (!objId) return;
-      handleObjectClick(objId, el, ev);
-    };
-
-    el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      activate(e);
-    });
-
-    el.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        activate(e);
-      }
-    });
+    },
+    onJamirPetRub: (clientX, clientY) => {
+      petJamir("rub", { clientX, clientY });
+    }
   });
+  if (ok) {
+    window.__EL_RETRO_3D__?.setLighting?.(LIGHTING_MODES[appState.lightingIndex]);
+    window.__EL_RETRO_3D__?.setSky?.(SKY_MODES[appState.skyIndex]);
+    window.__EL_RETRO_3D__?.setPosterImage?.(PORTFOLIO_CONFIG.posterImage || "");
+    const now = new Date();
+    window.__EL_RETRO_3D__?.updateClock?.(now.getHours(), now.getMinutes());
+    window.__EL_RETRO_3D__?.setJukeboxPlaying?.(appState.isPlaying);
+  }
+  return ok;
+}
+
+function setupRoomObjects() {
+  if (!mountRetro3DBedroom()) {
+    window.addEventListener("load", () => {
+      mountRetro3DBedroom();
+    }, { once: true });
+  }
 }
 
 function setupLabelTags() {
@@ -733,11 +798,13 @@ function setupLabelTags() {
   LABEL_POSITIONS.forEach((item) => {
     const tag = document.createElement("span");
     tag.className = "room-tag";
+    tag.dataset.labelId = item.id;
     tag.textContent = item.text;
     tag.style.left = `${item.x}%`;
     tag.style.top = `${item.y}%`;
     layer.appendChild(tag);
   });
+  window.__EL_RETRO_3D__?.syncLabels?.();
 }
 
 /* ==========================================================================
@@ -814,19 +881,21 @@ function handleObjectClick(objId, el, ev) {
 
   switch (objId) {
     case "lamp":
+      window.__EL_RETRO_3D__?.triggerObjectFx?.("lamp", "bounce");
       cycleLighting();
       return;
     case "clock":
+      window.__EL_RETRO_3D__?.triggerObjectFx?.("clock", "wiggle");
       toggleClockFormat();
       return;
     case "plant1":
-      triggerAnimation(el, "fx-wiggle");
-      spawnCharacterBubble(el, "*leaf wiggle*", "", ":3");
+      window.__EL_RETRO_3D__?.triggerObjectFx?.("plant1", "wiggle");
+      spawnCharacterBubble("plant1", "*leaf wiggle*", "", ":3");
       playSfx("plant");
       return;
     case "plant2":
-      triggerAnimation(el, "fx-wiggle");
-      spawnCharacterBubble(el, "fresh air!");
+      window.__EL_RETRO_3D__?.triggerObjectFx?.("plant2", "wiggle");
+      spawnCharacterBubble("plant2", "fresh air!");
       playSfx("plant");
       return;
     case "plushie1":
@@ -839,6 +908,7 @@ function handleObjectClick(objId, el, ev) {
       handleJamirTap(ev);
       return;
     default:
+      window.__EL_RETRO_3D__?.triggerObjectFx?.(objId, "bounce");
       openObjectWindow(objId);
   }
 }
@@ -847,31 +917,26 @@ function cycleLighting() {
   appState.lightingIndex = (appState.lightingIndex + 1) % LIGHTING_MODES.length;
   const mode = LIGHTING_MODES[appState.lightingIndex];
   const wrap = document.getElementById("room-stage-wrap");
-  const halo = document.getElementById("lamp-halo");
   const hudLabel = document.getElementById("hud-lamp-label");
 
-  wrap.setAttribute("data-lighting", mode);
-  halo.setAttribute("opacity", mode === "bright" ? "0" : mode === "warm" ? "0.7" : "1");
+  if (wrap) wrap.setAttribute("data-lighting", mode);
+  window.__EL_RETRO_3D__?.setLighting?.(mode);
 
   const niceNames = { bright: "Bright", warm: "Warm", night: "Night" };
-  hudLabel.textContent = niceNames[mode];
+  if (hudLabel) hudLabel.textContent = niceNames[mode];
   playSfx("lamp");
 }
 
 function cycleSky() {
   appState.skyIndex = (appState.skyIndex + 1) % SKY_MODES.length;
   const mode = SKY_MODES[appState.skyIndex];
-  document.getElementById("room-stage-wrap").setAttribute("data-sky", mode);
-
-  SKY_MODES.forEach((sky) => {
-    const layer = document.getElementById(`sky-${sky}`);
-    if (layer) {
-      layer.style.display = sky === mode ? "inline" : "none";
-    }
-  });
+  const wrap = document.getElementById("room-stage-wrap");
+  if (wrap) wrap.setAttribute("data-sky", mode);
+  window.__EL_RETRO_3D__?.setSky?.(mode);
 
   const niceNames = { day: "Day", sunset: "Sunset", night: "Night", rain: "Rain" };
-  document.getElementById("hud-sky-label").textContent = niceNames[mode];
+  const skyLabel = document.getElementById("hud-sky-label");
+  if (skyLabel) skyLabel.textContent = niceNames[mode];
   playSfx("click");
 }
 
@@ -893,26 +958,22 @@ function updateClockDisplay() {
   const minutes = now.getMinutes();
 
   const hudClock = document.getElementById("hud-clock-btn");
-  if (appState.use24hClock) {
-    hudClock.textContent = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-  } else {
-    const period = hours >= 12 ? "PM" : "AM";
-    const h12 = hours % 12 || 12;
-    hudClock.textContent = `${h12}:${String(minutes).padStart(2, "0")} ${period}`;
+  if (hudClock) {
+    if (appState.use24hClock) {
+      hudClock.textContent = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+    } else {
+      const period = hours >= 12 ? "PM" : "AM";
+      const h12 = hours % 12 || 12;
+      hudClock.textContent = `${h12}:${String(minutes).padStart(2, "0")} ${period}`;
+    }
   }
 
-  const hourAngle = ((hours % 12) + minutes / 60) * 30;
-  const minAngle = minutes * 6;
-  const hourHand = document.getElementById("clock-hour-hand");
-  const minHand = document.getElementById("clock-minute-hand");
-  if (hourHand && minHand) {
-    hourHand.setAttribute("transform", `rotate(${hourAngle} 78 32)`);
-    minHand.setAttribute("transform", `rotate(${minAngle} 78 32)`);
-  }
+  window.__EL_RETRO_3D__?.updateClock?.(hours, minutes);
 }
 
-function handleEasterEgg(eggId, el) {
-  triggerAnimation(el, "fx-bounce");
+function handleEasterEgg(eggId) {
+  window.__EL_RETRO_3D__?.triggerObjectFx?.(eggId, "bounce");
+  spawnCharacterBubble(eggId, "✨ found!", "is-cat-heart");
   playSfx("egg");
 
   const messages = {
@@ -931,6 +992,7 @@ function handleEasterEgg(eggId, el) {
 }
 
 function triggerAnimation(el, className) {
+  if (!el || typeof el === "string" || !el.classList) return;
   el.classList.remove(className);
   void el.getBoundingClientRect();
   el.classList.add(className);
@@ -963,13 +1025,24 @@ function clampAndPlaceBubble(bubble, targetLeftPx, targetTopPx) {
   bubble.style.top = `${clampedTop}px`;
 }
 
-function spawnCharacterBubble(targetEl, text, extraClass, subText) {
+function spawnCharacterBubble(targetOrId, text, extraClass, subText) {
+  if (typeof targetOrId === "string") {
+    const pos = window.__EL_RETRO_3D__?.getTargetScreenPercent?.(targetOrId);
+    if (pos) {
+      spawnBubble(pos.left, pos.top, text, extraClass, subText);
+      return;
+    }
+  }
+
   const stage = document.getElementById("room-stage");
   const layer = document.getElementById("fx-layer");
-  if (!stage || !layer || !targetEl) return;
+  if (!stage || !layer || !targetOrId || typeof targetOrId === "string") {
+    spawnBubble(50, 48, text, extraClass, subText);
+    return;
+  }
 
   const stageRect = stage.getBoundingClientRect();
-  const targetRect = targetEl.getBoundingClientRect();
+  const targetRect = targetOrId.getBoundingClientRect();
   if (stageRect.width <= 0 || stageRect.height <= 0 || targetRect.width <= 0) return;
 
   const bubble = document.createElement("span");
@@ -1037,19 +1110,8 @@ function showToast(text) {
 }
 
 function syncPosterRoomImage() {
-  const posterImg = document.getElementById("room-poster-img");
-  const placeholder = document.getElementById("room-poster-placeholder");
-  if (!posterImg) return;
   const src = PORTFOLIO_CONFIG.posterImage || "";
-  if (src) {
-    posterImg.setAttribute("href", src);
-    posterImg.style.display = "inline";
-    if (placeholder) placeholder.style.display = "none";
-  } else {
-    posterImg.removeAttribute("href");
-    posterImg.style.display = "none";
-    if (placeholder) placeholder.style.display = "inline";
-  }
+  window.__EL_RETRO_3D__?.setPosterImage?.(src);
 }
 
 /* ==========================================================================
@@ -1065,31 +1127,13 @@ const MICHAELA_LINES = [
 ];
 
 function setupMichaelaPlushie() {
-  const el = document.getElementById("obj-plushie-1");
-  if (!el) return;
-
-  // Occasional subtle eye blink
-  setInterval(() => {
-    el.classList.add("is-blinking");
-    setTimeout(() => el.classList.remove("is-blinking"), 150);
-  }, 3900);
-
-  // Occasional slight idle head tilt
-  setInterval(() => {
-    el.classList.add("is-tilting");
-    setTimeout(() => el.classList.remove("is-tilting"), 950);
-  }, 6700);
+  // 3D Michaela idle blink & head tilt run directly in the Three.js character loop
 }
 
-function handleMichaelaClick(el) {
-  const target = el || document.getElementById("obj-plushie-1");
-  if (!target) return;
-
+function handleMichaelaClick() {
   const now = Date.now();
-  // Short cooldown so rapid clicks don't spam speech bubbles
   if (now - appState.michaela.lastSpokeAt < 1100) {
-    triggerAnimation(target, "is-tilting");
-    setTimeout(() => target.classList.remove("is-tilting"), 450);
+    window.__EL_RETRO_3D__?.michaela?.tilt?.();
     return;
   }
   appState.michaela.lastSpokeAt = now;
@@ -1101,13 +1145,8 @@ function handleMichaelaClick(el) {
   appState.michaela.lastIndex = idx;
   const chosen = MICHAELA_LINES[idx];
 
-  triggerAnimation(target, chosen.excited ? "is-excited-shake" : "is-speaking-wiggle");
-  setTimeout(() => {
-    target.classList.remove("is-excited-shake", "is-speaking-wiggle");
-  }, 500);
-
-  const headTarget = document.getElementById("michaela-head") || target;
-  spawnCharacterBubble(headTarget, chosen.text, "is-michaela", chosen.sub);
+  window.__EL_RETRO_3D__?.michaela?.speak?.(Boolean(chosen.excited));
+  spawnCharacterBubble("plushie1", chosen.text, "is-michaela", chosen.sub);
   playSfx("michaela");
 
   setHoverReadout(chosen.sub ? `Michaela: ${chosen.text} (${chosen.sub})` : `Michaela: ${chosen.text}`);
@@ -1120,35 +1159,11 @@ const MARJORIE_WORDS = ["bite", "nom.", "again.", "hm.", "ಠ_ಠ", "ԅ( ͒  ͒ 
 let marjorieResetTimer = null;
 
 function setupMarjoriePlushie() {
-  const el = document.getElementById("obj-plushie-2");
-  if (!el) return;
-
-  // Occasional idle wobble & small head movement
-  setInterval(() => {
-    if (appState.marjorie.biting) return;
-    if (Math.random() < 0.55) {
-      triggerAnimation(el, "is-wobbling");
-      setTimeout(() => el.classList.remove("is-wobbling"), 650);
-    } else {
-      el.classList.add("is-head-bob");
-      setTimeout(() => el.classList.remove("is-head-bob"), 550);
-    }
-  }, 5600);
-}
-
-function setMarjorieMouthOpen(open) {
-  const closedMouth = document.getElementById("marjorie-mouth-closed");
-  const openMouth = document.getElementById("marjorie-mouth-open");
-  if (closedMouth) closedMouth.style.display = open ? "none" : "inline";
-  if (openMouth) openMouth.style.display = open ? "inline" : "none";
+  // 3D Marjorie idle wobble runs directly in the Three.js character loop
 }
 
 function resetMarjorieToIdle() {
-  const el = document.getElementById("obj-plushie-2");
-  if (!el) return;
   appState.marjorie.biting = false;
-  setMarjorieMouthOpen(false);
-  el.classList.remove("is-biting", "is-recoiling", "is-angry-shake", "is-wobbling", "is-head-bob");
 }
 
 function getStagePercentFromEvent(ev, fallbackLeft, fallbackTop) {
@@ -1164,12 +1179,8 @@ function getStagePercentFromEvent(ev, fallbackLeft, fallbackTop) {
   return { left: fallbackLeft, top: fallbackTop };
 }
 
-function handleMarjorieClick(el, ev) {
-  const target = el || document.getElementById("obj-plushie-2");
-  if (!target) return;
-
+function handleMarjorieClick(_el, ev) {
   const now = Date.now();
-  // Short cooldown so rapid clicks don't spam
   if (now - appState.marjorie.lastReactAt < 950) {
     return;
   }
@@ -1186,59 +1197,49 @@ function handleMarjorieClick(el, ev) {
   appState.marjorie.lastIndex = idx;
   const action = behaviors[idx];
 
-  const marjorieHead = document.getElementById("marjorie-head") || target;
   const word = MARJORIE_WORDS[Math.floor(Math.random() * MARJORIE_WORDS.length)];
   const showBubble = now - appState.marjorie.lastBubbleAt > 1400;
 
   if (action === "bite_pointer") {
     appState.marjorie.biting = true;
-    setMarjorieMouthOpen(true);
-    triggerAnimation(target, "is-biting");
+    window.__EL_RETRO_3D__?.marjorie?.react?.("bite");
     playSfx("marjorie");
 
-    const pos = getStagePercentFromEvent(ev, 20, 74);
+    const pos = getStagePercentFromEvent(ev, 24, 72);
     spawnBubble(pos.left, Math.max(12, pos.top - 4), "*CHOMP*", "is-chomp");
     if (showBubble) {
       appState.marjorie.lastBubbleAt = now;
-      setTimeout(() => spawnCharacterBubble(marjorieHead, Math.random() < 0.5 ? "bite ԅ( ͒  ͒ )ᕤ" : "nom.", "is-marjorie"), 180);
+      setTimeout(() => spawnCharacterBubble("plushie2", Math.random() < 0.5 ? "bite ԅ( ͒  ͒ )ᕤ" : "nom.", "is-marjorie"), 180);
     }
     setHoverReadout("Marjorie bit your finger! ԅ( ͒  ͒ )ᕤ");
-
-    marjorieResetTimer = setTimeout(() => {
-      setMarjorieMouthOpen(false);
-      target.classList.remove("is-biting");
-      triggerAnimation(target, "is-recoiling");
-      marjorieResetTimer = setTimeout(resetMarjorieToIdle, 340);
-    }, 340);
+    marjorieResetTimer = setTimeout(resetMarjorieToIdle, 680);
   } else if (action === "open_mouth") {
     appState.marjorie.biting = true;
-    setMarjorieMouthOpen(true);
-    target.classList.add("is-head-bob");
+    window.__EL_RETRO_3D__?.marjorie?.react?.("open");
     playSfx("marjorie");
     if (showBubble) {
       appState.marjorie.lastBubbleAt = now;
-      spawnCharacterBubble(marjorieHead, Math.random() < 0.55 ? "ಠ_ಠ" : word, "is-marjorie");
+      spawnCharacterBubble("plushie2", Math.random() < 0.55 ? "ಠ_ಠ" : word, "is-marjorie");
     }
     setHoverReadout("Marjorie stares quietly... ಠ_ಠ");
-    marjorieResetTimer = setTimeout(resetMarjorieToIdle, 560);
+    marjorieResetTimer = setTimeout(resetMarjorieToIdle, 600);
   } else if (action === "aggressive_shake") {
     appState.marjorie.biting = true;
-    setMarjorieMouthOpen(true);
-    triggerAnimation(target, "is-angry-shake");
+    window.__EL_RETRO_3D__?.marjorie?.react?.("shake");
     playSfx("marjorie");
     if (showBubble) {
       appState.marjorie.lastBubbleAt = now;
-      spawnCharacterBubble(marjorieHead, Math.random() < 0.6 ? "(╯°□°）╯︵ ┻━┻" : "again.", "is-marjorie");
+      spawnCharacterBubble("plushie2", Math.random() < 0.6 ? "(╯°□°）╯︵ ┻━┻" : "again.", "is-marjorie");
     }
     setHoverReadout("Marjorie shakes menacingly! (╯°□°）╯︵ ┻━┻");
-    marjorieResetTimer = setTimeout(resetMarjorieToIdle, 540);
+    marjorieResetTimer = setTimeout(resetMarjorieToIdle, 560);
   } else {
     appState.marjorie.biting = true;
-    triggerAnimation(target, "is-wobbling");
+    window.__EL_RETRO_3D__?.marjorie?.react?.("wobble");
     playSfx("plushie");
     if (showBubble) {
       appState.marjorie.lastBubbleAt = now;
-      spawnCharacterBubble(marjorieHead, Math.random() < 0.5 ? "(;ŏ﹏ŏ)" : "hm.", "is-marjorie");
+      spawnCharacterBubble("plushie2", Math.random() < 0.5 ? "(;ŏ﹏ŏ)" : "hm.", "is-marjorie");
     }
     setHoverReadout("Marjorie wobbles, then sits still. (;ŏ﹏ŏ)");
     marjorieResetTimer = setTimeout(resetMarjorieToIdle, 650);
@@ -1275,9 +1276,8 @@ let jamirHappyResetTimer = null;
 let jamirTailWagTimer = null;
 
 function setupJamirCat() {
-  const jamirEl = document.getElementById("obj-jamir");
   const labelsLayer = document.getElementById("object-labels-layer");
-  if (!jamirEl || !labelsLayer) return;
+  if (!labelsLayer) return;
 
   let nameTag = document.getElementById("jamir-name-tag");
   if (!nameTag) {
@@ -1288,41 +1288,7 @@ function setupJamirCat() {
     labelsLayer.appendChild(nameTag);
   }
 
-  // Place Jamir cleanly at starting rug spot without an initial slide from (0,0)
-  jamirEl.style.transition = "none";
-  applyJamirCoords(appState.jamir.x, appState.jamir.y);
-  void jamirEl.getBoundingClientRect();
-  jamirEl.style.transition = "";
   setJamirPose("sit");
-
-  const revealTag = () => {
-    nameTag.classList.add("is-visible");
-  };
-  const hideTag = () => {
-    nameTag.classList.remove("is-visible");
-  };
-
-  jamirEl.addEventListener("mouseenter", revealTag);
-  jamirEl.addEventListener("focus", revealTag);
-  jamirEl.addEventListener("mouseleave", hideTag);
-  jamirEl.addEventListener("blur", hideTag);
-
-  // Support petting/stroking on tablets & desktop pointers
-  jamirEl.addEventListener("pointermove", (e) => {
-    if (e.pointerType === "mouse" && e.buttons === 0) return;
-    const now = Date.now();
-    if (now - appState.jamir.lastRubAt > 950) {
-      appState.jamir.lastRubAt = now;
-      petJamir("rub", e);
-    }
-  });
-
-  // Periodic blinking
-  setInterval(() => {
-    if (appState.jamir.pose === "sleep" || appState.jamir.pose === "happy") return;
-    jamirEl.classList.add("is-blinking");
-    setTimeout(() => jamirEl.classList.remove("is-blinking"), 150);
-  }, 4200);
 
   // Periodic natural wandering & cozy idle behavior
   setInterval(() => {
@@ -1346,97 +1312,48 @@ function setupJamirCat() {
 }
 
 function wagJamirTail(durationMs = 1500) {
-  const jamirEl = document.getElementById("obj-jamir");
-  if (!jamirEl) return;
-  jamirEl.classList.add("is-tail-wagging");
+  window.__EL_RETRO_3D__?.jamir?.wagTail?.(durationMs);
   if (jamirTailWagTimer) clearTimeout(jamirTailWagTimer);
-  jamirTailWagTimer = setTimeout(() => {
-    jamirEl.classList.remove("is-tail-wagging");
-  }, durationMs);
-}
-
-function applyJamirCoords(x, y) {
-  const jamirEl = document.getElementById("obj-jamir");
-  const nameTag = document.getElementById("jamir-name-tag");
-  // Clamp strictly inside safe bedroom coordinates for 20px-wide chubby Jamir
-  const safeX = Math.max(52, Math.min(222, Math.round(x)));
-  const safeY = Math.max(108, Math.min(174, Math.round(y)));
-  appState.jamir.x = safeX;
-  appState.jamir.y = safeY;
-  if (jamirEl) {
-    jamirEl.style.transform = `translate(${safeX}px, ${safeY}px)`;
-  }
-  if (nameTag) {
-    nameTag.style.left = `${((safeX + 10) / 320) * 100}%`;
-    nameTag.style.top = `${((safeY - 2) / 200) * 100}%`;
-  }
+  jamirTailWagTimer = setTimeout(() => {}, durationMs);
 }
 
 function setJamirPose(pose) {
-  const jamirEl = document.getElementById("obj-jamir");
-  if (!jamirEl) return;
   appState.jamir.pose = pose;
-  jamirEl.setAttribute("data-pose", pose);
-  jamirEl.classList.toggle("is-walking", pose === "walk");
-  jamirEl.classList.toggle("is-sleeping", pose === "sleep");
-
-  const poseLayers = jamirEl.querySelectorAll(".jamir-pose");
-  poseLayers.forEach((layer) => {
-    const active = layer.classList.contains(`jamir-pose-${pose}`);
-    layer.style.display = active ? "inline" : "none";
-  });
+  window.__EL_RETRO_3D__?.jamir?.setPose?.(pose);
 }
 
 function moveJamirToSpot(spot) {
-  const jamirEl = document.getElementById("obj-jamir");
-  const spriteEl = document.getElementById("jamir-sprite");
-  if (!jamirEl || !spot) return;
-
+  if (!spot) return;
   if (jamirWalkTimer) clearTimeout(jamirWalkTimer);
-  const movingLeft = spot.x < appState.jamir.x;
-  appState.jamir.facing = movingLeft ? "left" : "right";
-  if (spriteEl) {
-    if (movingLeft) {
-      spriteEl.setAttribute("transform", "scale(-1, 1) translate(-20, 0)");
-    } else {
-      spriteEl.removeAttribute("transform");
-    }
-  }
-
-  const jumpingBed = spot.id === "onBed" || spot.id === "nearMichaela" || appState.jamir.spotId === "onBed" || appState.jamir.spotId === "nearMichaela";
-  if (jumpingBed) {
-    triggerAnimation(jamirEl, "is-jumping");
-    setTimeout(() => jamirEl.classList.remove("is-jumping"), 700);
-  }
-
   appState.jamir.walking = true;
   setJamirPose("walk");
-  applyJamirCoords(spot.x, spot.y);
+  window.__EL_RETRO_3D__?.jamir?.walkToSpot?.(spot.id, spot.preferPose);
 
   jamirWalkTimer = setTimeout(() => {
     appState.jamir.walking = false;
     appState.jamir.spotId = spot.id;
     const nextPose = spot.preferPose || (Math.random() < 0.28 ? "stretch" : Math.random() < 0.55 ? "look" : "sit");
     setJamirPose(nextPose);
-  }, 1680);
+  }, 1750);
 }
 
 function moveJamirTowardPointer(ev) {
-  const stage = document.getElementById("room-stage");
-  if (!stage || !ev || typeof ev.clientX !== "number") return;
-  const rect = stage.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return;
-  const targetX = ((ev.clientX - rect.left) / rect.width) * 320 - 8;
-  const targetY = ((ev.clientY - rect.top) / rect.height) * 200 - 8;
-  // Clamp strictly onto walkable rug/floor space (avoiding desk/bed/plushies)
-  const clampedX = Math.max(84, Math.min(220, Math.round(targetX)));
-  const clampedY = Math.max(150, Math.min(174, Math.round(targetY)));
-  moveJamirToSpot({ id: "pointerSpot", x: clampedX, y: clampedY, label: "walking over to you" });
+  if (!ev || typeof ev.clientX !== "number") return;
+  appState.jamir.walking = true;
+  setJamirPose("walk");
+  window.__EL_RETRO_3D__?.jamir?.walkToStagePoint?.(ev.clientX, ev.clientY);
+  if (jamirWalkTimer) clearTimeout(jamirWalkTimer);
+  jamirWalkTimer = setTimeout(() => {
+    appState.jamir.walking = false;
+    appState.jamir.spotId = "pointerSpot";
+    setJamirPose("sit");
+  }, 1500);
 }
 
 function showJamirNameBriefly() {
   const nameTag = document.getElementById("jamir-name-tag");
   if (!nameTag) return;
+  window.__EL_RETRO_3D__?.syncLabels?.();
   nameTag.classList.add("is-visible");
   if (jamirTagHideTimer) clearTimeout(jamirTagHideTimer);
   jamirTagHideTimer = setTimeout(() => {
@@ -1445,10 +1362,6 @@ function showJamirNameBriefly() {
 }
 
 function handleJamirTap(ev) {
-  const jamirEl = document.getElementById("obj-jamir");
-  const jamirSprite = document.getElementById("jamir-sprite") || jamirEl;
-  if (!jamirEl) return;
-
   showJamirNameBriefly();
   const now = Date.now();
   const canSpeak = now - appState.jamir.lastSpokeAt >= 1100;
@@ -1497,7 +1410,7 @@ function handleJamirTap(ev) {
     playSfx("cat");
     if (canSpeak) {
       appState.jamir.lastSpokeAt = now;
-      spawnCharacterBubble(jamirSprite, word, "is-jamir");
+      spawnCharacterBubble("jamir", word, "is-jamir");
     }
     setHoverReadout(`Jamir: "${word}"`);
     if (jamirHappyResetTimer) clearTimeout(jamirHappyResetTimer);
@@ -1507,15 +1420,10 @@ function handleJamirTap(ev) {
     return;
   }
 
-  // "meow" reaction (also supports pet fallback cleanly)
   petJamir("tap", ev);
 }
 
 function petJamir(source, ev) {
-  const jamirEl = document.getElementById("obj-jamir");
-  const jamirSprite = document.getElementById("jamir-sprite") || jamirEl;
-  if (!jamirEl) return;
-
   if (jamirWalkTimer) {
     clearTimeout(jamirWalkTimer);
     jamirWalkTimer = null;
@@ -1524,7 +1432,7 @@ function petJamir(source, ev) {
 
   appState.jamir.petCount += 1;
   setJamirPose("happy");
-  triggerAnimation(jamirEl, "is-purring");
+  window.__EL_RETRO_3D__?.jamir?.jumpHappy?.();
   wagJamirTail(2200);
   playSfx("cat");
   showJamirNameBriefly();
@@ -1537,7 +1445,7 @@ function petJamir(source, ev) {
       ? JAMIR_PET_REACTIONS[0]
       : JAMIR_PET_REACTIONS[Math.floor(Math.random() * JAMIR_PET_REACTIONS.length)];
     spawnCharacterBubble(
-      jamirSprite,
+      "jamir",
       source === "rub" && Math.random() < 0.4 ? "purr! (=^･ｪ･^=)" : reaction.text,
       reaction.cls
     );
@@ -2690,8 +2598,7 @@ function playPrevTrack() {
 }
 
 function syncJukeboxVisuals() {
-  const notes = document.getElementById("jukebox-notes");
-  if (notes) notes.classList.toggle("is-playing", appState.isPlaying);
+  window.__EL_RETRO_3D__?.setJukeboxPlaying?.(appState.isPlaying);
   const jukeboxWin = appState.openWindows.get("jukebox");
   if (jukeboxWin) renderJukeboxWindow(jukeboxWin.querySelector(".win-body"));
 }
